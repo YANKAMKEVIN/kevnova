@@ -4,7 +4,7 @@ import { createBoss, phaseMaxHp, stepBoss, type Boss, type BossStepResult } from
 import { BulletField } from './bullets';
 import { resolveBullets, resolveShots, touchesEnemy, type BulletContact, type ShotHit } from './combat';
 import { EventPool } from './events';
-import { createEnemy, stepEnemy, type Enemy } from './enemy';
+import { EnemyPool, stepEnemy, type Enemy } from './enemy';
 import { ItemField, type Item } from './items';
 import { DIFFICULTY, type DifficultyScale, type PatternContext } from './patterns';
 import { addPower, createPlayer, movePlayer, MAX_BOMBS, MAX_LIVES, NOVA_MAX, powerLevel, RESPAWN_INVULN, type PlayerState } from './player';
@@ -83,6 +83,8 @@ export class World {
   private readonly ctx: PatternContext;
   private readonly hpScale: number;
   private readonly pool = new EventPool();
+  /** Ennemis recyclés (exposé pour les tests). */
+  readonly enemyPool = new EnemyPool();
   private readonly contact: BulletContact = { hit: false, grazes: 0 };
   private readonly bossStep: BossStepResult = { phaseEnded: false, captured: false, defeated: false, timedOut: false };
 
@@ -137,6 +139,7 @@ export class World {
       const e = enemies[i]!;
       stepEnemy(e, this.ctx);
       if (e.alive) enemies[alive++] = e;
+      else this.enemyPool.release(e);
     }
     enemies.length = alive;
     if (this.boss) this.stepBossEntity(this.boss);
@@ -148,7 +151,7 @@ export class World {
       if (p.nova >= NOVA_MAX) {
         p.nova = 0;
         if (p.bombs < MAX_BOMBS) p.bombs++;
-        this.events.push({ type: 'pickup', kind: 'bomb', x: p.x, y: p.y });
+        this.events.push(this.pool.pickup('bomb', p.x, p.y));
       }
       if (contact.hit || touchesEnemy(this.enemies, this.boss, p)) this.playerHit();
     }
@@ -177,11 +180,11 @@ export class World {
       case 'waves':
         while (this.nextSpawn < this.schedule.length && this.schedule[this.nextSpawn]!.frame <= this.frame) {
           const s = this.schedule[this.nextSpawn++]!;
-          this.enemies.push(createEnemy(s.enemy, s.x, s.path, this.hpScale));
+          this.enemies.push(this.enemyPool.acquire(s.enemy, s.x, s.path, this.hpScale));
         }
         if (this.frame >= waveEnd && (this.enemies.length === 0 || this.frame >= waveEnd + 6 * FPS)) {
           this.setPhase('warning');
-          this.events.push({ type: 'bossWarning' });
+          this.events.push(this.pool.bossWarning());
         }
         break;
       case 'warning':
@@ -194,7 +197,7 @@ export class World {
         if (this.phaseFrame === 1) this.items.attractAll();
         if (this.phaseFrame >= CLEARING_FRAMES) {
           this.setPhase('cleared');
-          this.events.push({ type: 'cleared' });
+          this.events.push(this.pool.cleared());
         }
         break;
       default:
@@ -211,7 +214,7 @@ export class World {
     const wasEntering = b.stage === 'entering';
     const r = stepBoss(b, this.ctx, this.bossStep);
     if (wasEntering && b.stage === 'fighting') {
-      this.events.push({ type: 'bossPhase', name: b.def.phases[0]!.name, index: 0 });
+      this.events.push(this.pool.bossPhase(b.def.phases[0]!.name, 0));
     }
     if (!r.phaseEnded) return;
     this.cancelBullets(true);
@@ -221,12 +224,12 @@ export class World {
     if (r.defeated) {
       this.score += b.def.score;
       this.kills++;
-      this.events.push({ type: 'bossDefeated', x: b.x, y: b.y });
-      this.events.push({ type: 'explode', x: b.x, y: b.y, size: 3, color: BulletColor.Gold });
+      this.events.push(this.pool.bossDefeated(b.x, b.y));
+      this.events.push(this.pool.explode(b.x, b.y, 3, BulletColor.Gold));
       this.finishStage();
     } else {
-      this.events.push({ type: 'explode', x: b.x, y: b.y, size: 1.5, color: BulletColor.Magenta });
-      this.events.push({ type: 'bossPhase', name: b.def.phases[b.phaseIndex]!.name, index: b.phaseIndex });
+      this.events.push(this.pool.explode(b.x, b.y, 1.5, BulletColor.Magenta));
+      this.events.push(this.pool.bossPhase(b.def.phases[b.phaseIndex]!.name, b.phaseIndex));
       b.hp = phaseMaxHp(b);
     }
   }
@@ -235,7 +238,10 @@ export class World {
     const p = this.player;
     if (this.hits === 0) this.score += NO_HIT_BONUS;
     this.score += p.lives * LIFE_BONUS;
-    for (const e of this.enemies) this.killEnemy(e);
+    for (const e of this.enemies) {
+      this.killEnemy(e);
+      this.enemyPool.release(e);
+    }
     this.enemies.length = 0;
     this.setPhase('clearing');
   }
@@ -286,7 +292,7 @@ export class World {
       this.boss.hp -= 90;
       this.boss.flash = 8;
     }
-    this.events.push({ type: 'bomb', x: p.x, y: p.y });
+    this.events.push(this.pool.bomb(p.x, p.y));
     return true;
   }
 
@@ -306,17 +312,17 @@ export class World {
       p.shield--;
       p.invuln = 100;
       this.cancelBullets(false);
-      this.events.push({ type: 'playerHit', x: p.x, y: p.y, shieldOnly: true });
+      this.events.push(this.pool.playerHit(p.x, p.y, true));
       return;
     }
     this.hits++;
     p.lives--;
-    this.events.push({ type: 'playerHit', x: p.x, y: p.y, shieldOnly: false });
-    this.events.push({ type: 'explode', x: p.x, y: p.y, size: 1.2, color: BulletColor.Ice });
+    this.events.push(this.pool.playerHit(p.x, p.y, false));
+    this.events.push(this.pool.explode(p.x, p.y, 1.2, BulletColor.Ice));
     this.cancelBullets(false);
     if (p.lives <= 0) {
       this.setPhase('gameover');
-      this.events.push({ type: 'gameOver' });
+      this.events.push(this.pool.gameOver());
       return;
     }
     const lost = Math.min(p.powerPts, 100);
@@ -351,13 +357,13 @@ export class World {
     this.score += v.score;
     this.shards += v.shards;
     if (it.kind === 'power') {
-      if (addPower(p, 25)) this.events.push({ type: 'powerUp', level: powerLevel(p) });
+      if (addPower(p, 25)) this.events.push(this.pool.powerUp(powerLevel(p)));
     } else if (it.kind === 'bomb') {
       p.bombs = Math.min(MAX_BOMBS, p.bombs + 1);
     } else if (it.kind === 'life') {
       p.lives = Math.min(MAX_LIVES, p.lives + 1);
     }
-    if (it.kind !== 'star' && it.kind !== 'shard') this.events.push({ type: 'pickup', kind: it.kind, x: it.x, y: it.y });
+    if (it.kind !== 'star' && it.kind !== 'shard') this.events.push(this.pool.pickup(it.kind, it.x, it.y));
   }
 
   result(): StageResult {

@@ -5,7 +5,6 @@ import { stageById, STAGES } from '../src/data/stages';
 import { BOSS_ENTRY_FRAMES, PHASE_TRANSITION_FRAMES } from '../src/sim/boss';
 import { BulletField } from '../src/sim/bullets';
 import { resolveBullets } from '../src/sim/combat';
-import type { Enemy } from '../src/sim/enemy';
 import { EventPool } from '../src/sim/events';
 import { ItemField } from '../src/sim/items';
 import { DIFFICULTY, firePattern, type PatternContext } from '../src/sim/patterns';
@@ -197,13 +196,16 @@ describe('boss : toutes les phases de tous les boss s’enchaînent', () => {
 describe('vagues', () => {
   it.each(STAGES.map((s) => s.id))('%s : chaque ennemi prévu apparaît exactement une fois', (id) => {
     const w = new World({ stage: id, ship: 'etincelle', difficulty: 'normal', upgrades: NO_UPGRADES, seed: 2 });
-    const seen = new Set<Enemy>();
+    // Les ennemis sont recyclés : on compte les apparitions (âge 1 image), pas les objets.
+    let appeared = 0;
     while (w.phase === 'waves') {
       w.player.invuln = 1e9;
       w.step(NO_INPUT);
-      for (const e of w.enemies) seen.add(e);
+      for (const e of w.enemies) if (e.t === 1) appeared++;
     }
-    expect(seen.size).toBe(buildSchedule(stageById(id)).length);
+    expect(appeared).toBe(buildSchedule(stageById(id)).length);
+    // ... avec bien moins d'objets créés que d'apparitions.
+    expect(w.enemyPool.created).toBeLessThan(appeared);
   });
 });
 
