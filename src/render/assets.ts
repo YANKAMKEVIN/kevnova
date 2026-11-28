@@ -26,7 +26,7 @@ export type Drawable = HTMLImageElement | HTMLCanvasElement;
 
 export class Assets {
   private readonly images = new Map<string, Drawable>();
-  private readonly scaled = new Map<string, HTMLCanvasElement>();
+  private readonly scaled = new Map<string, Map<number, HTMLCanvasElement>>();
   loaded = 0;
 
   async loadAll(onProgress?: (k: number) => void): Promise<void> {
@@ -71,8 +71,11 @@ export class Assets {
    */
   sprite(name: string, size: number, rotate = 0): HTMLCanvasElement {
     const px = Math.max(8, Math.round(size));
-    const key = `${name}@${px}@${rotate}`;
-    let c = this.scaled.get(key);
+    // Clé numérique dans une table par image : aucune chaîne construite à chaque appel (60 fois par seconde et par sprite).
+    let byKey = this.scaled.get(name);
+    if (!byKey) this.scaled.set(name, (byKey = new Map()));
+    const key = rotate === 0 ? px : px + rotate * 100_000;
+    let c = byKey.get(key);
     if (!c) {
       const src = this.get(name);
       const w = src.width || 1;
@@ -89,7 +92,7 @@ export class Assets {
         g.translate(-c.width / 2, -c.height / 2);
       }
       g.drawImage(src, 0, 0, c.width, c.height);
-      this.scaled.set(key, c);
+      byKey.set(key, c);
     }
     return c;
   }

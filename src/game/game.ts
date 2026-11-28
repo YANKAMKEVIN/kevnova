@@ -50,6 +50,8 @@ export class Game {
   campaignScore = 0;
   lastResult: StageResult | null = null;
   private last = 0;
+  /** Images affichées depuis le lancement (mesures de bout en bout : octets alloués par image). */
+  private drawn = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -92,6 +94,7 @@ export class Game {
   private loop(t: number): void {
     const dt = this.last ? t - this.last : 16.7;
     this.last = t;
+    this.drawn++;
     this.nav.pollGamepad();
     if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results')) {
       if (this.state === 'playing' && this.input.consumePause()) this.pause();
@@ -331,6 +334,7 @@ export class Game {
       state: this.state,
       stage: this.stage,
       fps: Math.round(this.perf.fps),
+      drawn: this.drawn,
       quality: this.perf.level,
       world: w
         ? { phase: w.phase, frame: w.frame, score: w.score, bullets: w.bullets.count, lives: w.player.lives, bombs: w.player.bombs, bombsUsed: w.bombsUsed, focus: w.player.focus, x: w.player.x, y: w.player.y }

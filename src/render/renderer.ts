@@ -13,8 +13,18 @@ import { MiniSprites } from './sprites';
 import type { View } from './view';
 
 /** Dimensions d'affichage : le plus grand côté de l'image vaut `size`. */
-const fit = (img: { width: number; height: number }, size: number): { w: number; h: number } =>
-  img.width >= img.height ? { w: size, h: (size * img.height) / img.width } : { w: (size * img.width) / img.height, h: size };
+const fitted = { w: 0, h: 0 };
+/** Objet résultat réutilisé : à lire tout de suite (aucune allocation par sprite et par image). */
+const fit = (img: { width: number; height: number }, size: number): { w: number; h: number } => {
+  if (img.width >= img.height) {
+    fitted.w = size;
+    fitted.h = (size * img.height) / img.width;
+  } else {
+    fitted.w = (size * img.width) / img.height;
+    fitted.h = size;
+  }
+  return fitted;
+};
 
 export interface RenderOptions {
   alwaysShowHitbox: boolean;
@@ -216,7 +226,9 @@ export class Renderer {
     g.scale(1 - Math.abs(tilt) * 0.16, 1);
     g.drawImage(img, -w / 2, -h / 2, w, h);
     g.restore();
-    for (const s of satelliteOffsets(p.satellites, p.focus)) {
+    const sats = satelliteOffsets(p.satellites, p.focus);
+    for (let i = 0; i < sats.length; i++) {
+      const s = sats[i]!;
       const sat = this.assets.sprite('drone_pilou', 18 * px);
       g.drawImage(sat, p.x + s.dx - 9, p.y + s.dy - 9 + Math.sin(this.time * 0.1 + s.dx) * 1.5, 18, 18);
     }
