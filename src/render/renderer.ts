@@ -29,6 +29,8 @@ const fit = (img: { width: number; height: number }, size: number): { w: number;
 export interface RenderOptions {
   alwaysShowHitbox: boolean;
   hiScore: number;
+  /** Partie revue (« Revoir ») : un rappel reste affiché en haut. */
+  replay?: boolean;
 }
 
 /** Dessine un secteur en cours. Le monde n'est jamais modifié ici. */
@@ -107,7 +109,7 @@ export class Renderer {
     this.drawBullets(world);
     if (world.phase === 'warning') this.drawWarning(world.phaseFrame);
 
-    drawHud(g, world, fx, this.assets, px, opts.hiScore, this.time);
+    drawHud(g, world, fx, this.assets, px, opts.hiScore, this.time, opts.replay);
     if (fx.flash > 0) {
       g.globalAlpha = fx.flash;
       g.fillStyle = fx.flashColor;

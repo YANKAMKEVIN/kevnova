@@ -61,7 +61,7 @@ const BOSS_X = 40;
 const BOSS_W = FIELD_W - 80;
 
 /** Interface en jeu, dessinée dans le canvas (aucune mise à jour du DOM pendant l'action). */
-export function drawHud(g: CanvasRenderingContext2D, w: World, fx: Fx, assets: Assets, px: number, hi: number, time: number): void {
+export function drawHud(g: CanvasRenderingContext2D, w: World, fx: Fx, assets: Assets, px: number, hi: number, time: number, replay = false): void {
   const p = w.player;
   g.textBaseline = 'top';
   // Bandeau supérieur
@@ -76,6 +76,14 @@ export function drawHud(g: CanvasRenderingContext2D, w: World, fx: Fx, assets: A
   g.fillStyle = 'rgba(255,207,90,0.85)';
   g.font = F_SMALL;
   g.fillText(recordText.get(Math.max(hi, w.score)), FIELD_W - 8, 8);
+  if (replay) {
+    // Rappel permanent : on regarde une partie enregistrée, les commandes ne répondent pas.
+    g.textAlign = 'center';
+    g.fillStyle = PALETTE.cyan;
+    g.globalAlpha = 0.65 + 0.35 * Math.sin(time * 0.08);
+    g.fillText('▶ REVOIR', FIELD_W / 2, 8);
+    g.globalAlpha = 1;
+  }
 
   // Vies et bombes
   const heart = assets.sprite('icone_coeur', 16 * px);

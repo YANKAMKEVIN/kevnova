@@ -92,3 +92,24 @@ test('mobile : la résolution du canvas est plafonnée (devicePixelRatio ≤ 2)'
   expect(r.dpr).toBeGreaterThan(2); // Pixel 7 : 2,625
   expect(r.w / r.css).toBeLessThanOrEqual(2.01);
 });
+
+test('mobile : revoir la partie masque les boutons de pilotage, la pause reste au doigt', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await page.goto('/?bot=1&speed=16&fresh=1&seed=5&stage=corail');
+  await skipDialogue(page);
+  await waitState(page, ['playing']);
+  await expect(page.locator('#btn-nova')).toBeVisible();
+  const s = await waitState(page, ['dialogue', 'results'], 240_000);
+  if (s === 'dialogue') await skipDialogue(page);
+  await waitState(page, ['results']);
+  await page.getByRole('button', { name: 'Revoir la partie depuis le début' }).tap();
+  await waitState(page, ['playing']);
+  await expect(page.locator('#btn-nova')).toBeHidden();
+  await expect(page.locator('#btn-pause')).toBeVisible();
+  await page.locator('#btn-pause').tap();
+  await waitState(page, ['paused']);
+  await page.getByRole('button', { name: 'Retour aux résultats' }).tap();
+  await waitState(page, ['results']);
+  expect(errors).toEqual([]);
+});

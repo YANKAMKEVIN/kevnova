@@ -9,7 +9,7 @@ export function resultsScreen(
   root: HTMLElement,
   r: StageResult,
   out: ApplyOutcome,
-  a: { next: () => void; retry: () => void; menu: () => void },
+  a: { next: () => void; retry: () => void; menu: () => void; watch?: () => void },
 ): void {
   const st = stageById(r.stage);
   const badges = [
@@ -33,22 +33,27 @@ export function resultsScreen(
        <div class="menu">
          ${r.cleared ? '<button class="btn primary" data-act="next" data-autofocus>Continuer</button>' : '<button class="btn primary" data-act="retry" data-autofocus>Réessayer</button>'}
          ${r.cleared ? '<button class="btn" data-act="retry">Rejouer le secteur</button>' : '<button class="btn" data-act="next">Hangar</button>'}
+         ${a.watch ? '<button class="btn" data-act="watch" aria-label="Revoir la partie depuis le début">Revoir la partie</button>' : ''}
          <button class="btn small" data-act="menu">Menu principal</button>
        </div>
      </div>`,
   );
-  on(el, '[data-act]', (b) => a[b.dataset.act as 'next' | 'retry' | 'menu']());
+  on(el, '[data-act]', (b) => a[b.dataset.act as 'next' | 'retry' | 'menu' | 'watch']?.());
 }
 
-export function pauseScreen(root: HTMLElement, a: { resume: () => void; restart: () => void; settings: () => void; quit: () => void }): void {
+export function pauseScreen(
+  root: HTMLElement,
+  a: { resume: () => void; restart: () => void; settings: () => void; quit: () => void },
+  replay = false,
+): void {
   const el = mount(
     root,
-    `<h2>Pause</h2><p class="sub">Respire. Les balles attendent.</p>
+    `<h2>Pause</h2><p class="sub">${replay ? 'Revoir : la partie enregistrée est figée.' : 'Respire. Les balles attendent.'}</p>
      <div class="menu">
        <button class="btn primary" data-act="resume" data-autofocus>Reprendre</button>
-       <button class="btn" data-act="restart">Recommencer le secteur</button>
+       <button class="btn" data-act="restart">${replay ? 'Revoir depuis le début' : 'Recommencer le secteur'}</button>
        <button class="btn" data-act="settings">Réglages</button>
-       <button class="btn small" data-act="quit">Abandonner</button>
+       <button class="btn small" data-act="quit">${replay ? 'Retour aux résultats' : 'Abandonner'}</button>
      </div>
      <p class="sub" style="margin-top:18px;font-size:12px">Flèches / ZQSD : bouger · Maj : précision · X ou Espace : Nova · Échap : pause</p>`,
   );
