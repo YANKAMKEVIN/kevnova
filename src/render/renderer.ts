@@ -13,12 +13,24 @@ import { MiniSprites } from './sprites';
 import type { View } from './view';
 
 /** Dimensions d'affichage : le plus grand côté de l'image vaut `size`. */
-const fit = (img: { width: number; height: number }, size: number): { w: number; h: number } =>
-  img.width >= img.height ? { w: size, h: (size * img.height) / img.width } : { w: (size * img.width) / img.height, h: size };
+const fitted = { w: 0, h: 0 };
+/** Objet résultat réutilisé : à lire tout de suite (aucune allocation par sprite et par image). */
+const fit = (img: { width: number; height: number }, size: number): { w: number; h: number } => {
+  if (img.width >= img.height) {
+    fitted.w = size;
+    fitted.h = (size * img.height) / img.width;
+  } else {
+    fitted.w = (size * img.width) / img.height;
+    fitted.h = size;
+  }
+  return fitted;
+};
 
 export interface RenderOptions {
   alwaysShowHitbox: boolean;
   hiScore: number;
+  /** Partie revue (« Revoir ») : un rappel reste affiché en haut. */
+  replay?: boolean;
 }
 
 /** Dessine un secteur en cours. Le monde n'est jamais modifié ici. */
@@ -97,7 +109,7 @@ export class Renderer {
     this.drawBullets(world);
     if (world.phase === 'warning') this.drawWarning(world.phaseFrame);
 
-    drawHud(g, world, fx, this.assets, px, opts.hiScore, this.time);
+    drawHud(g, world, fx, this.assets, px, opts.hiScore, this.time, opts.replay);
     if (fx.flash > 0) {
       g.globalAlpha = fx.flash;
       g.fillStyle = fx.flashColor;
@@ -216,7 +228,9 @@ export class Renderer {
     g.scale(1 - Math.abs(tilt) * 0.16, 1);
     g.drawImage(img, -w / 2, -h / 2, w, h);
     g.restore();
-    for (const s of satelliteOffsets(p.satellites, p.focus)) {
+    const sats = satelliteOffsets(p.satellites, p.focus);
+    for (let i = 0; i < sats.length; i++) {
+      const s = sats[i]!;
       const sat = this.assets.sprite('drone_pilou', 18 * px);
       g.drawImage(sat, p.x + s.dx - 9, p.y + s.dy - 9 + Math.sin(this.time * 0.1 + s.dx) * 1.5, 18, 18);
     }
@@ -269,8 +283,10 @@ export class Renderer {
   private drawWarning(t: number): void {
     const g = this.g;
     const a = 0.25 + 0.2 * Math.sin(t * 0.25);
-    g.fillStyle = `rgba(255,61,127,${a})`;
+    g.globalAlpha = a; // plutôt qu'une chaîne rgba() reconstruite à chaque image
+    g.fillStyle = '#ff3d7f';
     g.fillRect(0, 0, FIELD_W, 8);
     g.fillRect(0, FIELD_H - 8, FIELD_W, 8);
+    g.globalAlpha = 1;
   }
 }

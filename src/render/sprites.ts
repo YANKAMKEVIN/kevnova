@@ -2,16 +2,63 @@ import { ShotKind } from '../sim/shots';
 import type { ItemKind } from '../sim/types';
 import { PALETTE } from './palette';
 
+export interface ShotSprite {
+  readonly img: HTMLCanvasElement;
+  readonly w: number;
+  readonly h: number;
+}
+export interface ItemSprite {
+  readonly img: HTMLCanvasElement;
+  readonly s: number;
+}
+
+const SHOT_DIMS: Readonly<Record<ShotKind, readonly [number, number]>> = {
+  [ShotKind.Main]: [8, 22],
+  [ShotKind.Needle]: [8, 30],
+  [ShotKind.Spread]: [9, 18],
+  [ShotKind.Satellite]: [6, 16],
+  [ShotKind.Missile]: [12, 12],
+};
+
 /** Petits sprites procéduraux (tirs du joueur, objets) pré-rendus à la résolution de l'écran. */
 export class MiniSprites {
   private cache = new Map<string, HTMLCanvasElement>();
   private scale = 0;
+  // Caches « rapides » consultés à chaque image : aucune chaîne de clé ni objet résultat créé par appel.
+  private readonly shots = new Map<string, ShotSprite[]>();
+  private readonly items = new Map<ItemKind, ItemSprite>();
+  private readonly glows = new Map<string, Map<number, HTMLCanvasElement>>();
 
   setScale(s: number): void {
     if (Math.abs(s - this.scale) > 0.01) {
       this.scale = s;
       this.cache.clear();
+      this.shots.clear();
+      this.items.clear();
+      this.glows.clear();
     }
+  }
+
+  /** Sprite d'un tir du joueur (objet mis en cache : ne pas le modifier). */
+  shot(kind: ShotKind, accent: string): ShotSprite {
+    let list = this.shots.get(accent);
+    if (!list) this.shots.set(accent, (list = []));
+    return list[kind] ?? (list[kind] = this.buildShot(kind, accent));
+  }
+
+  /** Sprite d'un objet ramassable (objet mis en cache : ne pas le modifier). */
+  item(kind: ItemKind): ItemSprite {
+    let it = this.items.get(kind);
+    if (!it) this.items.set(kind, (it = this.buildItem(kind)));
+    return it;
+  }
+
+  glow(color: string, size: number): HTMLCanvasElement {
+    let bySize = this.glows.get(color);
+    if (!bySize) this.glows.set(color, (bySize = new Map()));
+    let c = bySize.get(size);
+    if (!c) bySize.set(size, (c = this.buildGlow(color, size)));
+    return c;
   }
 
   private make(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
@@ -29,15 +76,8 @@ export class MiniSprites {
     return c;
   }
 
-  shot(kind: ShotKind, accent: string): { img: HTMLCanvasElement; w: number; h: number } {
-    const dims: Record<ShotKind, [number, number]> = {
-      [ShotKind.Main]: [8, 22],
-      [ShotKind.Needle]: [8, 30],
-      [ShotKind.Spread]: [9, 18],
-      [ShotKind.Satellite]: [6, 16],
-      [ShotKind.Missile]: [12, 12],
-    };
-    const [w, h] = dims[kind];
+  private buildShot(kind: ShotKind, accent: string): ShotSprite {
+    const [w, h] = SHOT_DIMS[kind];
     const color = kind === ShotKind.Missile ? '#ff8fb0' : kind === ShotKind.Satellite ? PALETTE.gold : accent;
     const img = this.make(`shot${kind}${color}`, w, h, (g) => {
       const grad = g.createLinearGradient(0, -h / 2, 0, h / 2);
@@ -57,10 +97,10 @@ export class MiniSprites {
       g.ellipse(0, -h * 0.12, w * 0.16, h * 0.28, 0, 0, Math.PI * 2);
       g.fill();
     });
-    return { img, w, h };
+    return Object.freeze({ img, w, h });
   }
 
-  item(kind: ItemKind): { img: HTMLCanvasElement; s: number } {
+  private buildItem(kind: ItemKind): ItemSprite {
     const s = kind === 'star' ? 8 : kind === 'shard' ? 12 : kind === 'bigShard' ? 18 : 20;
     const img = this.make(`item${kind}`, s, s, (g) => {
       const r = s / 2 - 1;
@@ -105,10 +145,10 @@ export class MiniSprites {
       g.textBaseline = 'middle';
       g.fillText(kind === 'power' ? 'P' : kind === 'bomb' ? 'N' : '♥', 0, 1);
     });
-    return { img, s };
+    return Object.freeze({ img, s });
   }
 
-  glow(color: string, size: number): HTMLCanvasElement {
+  private buildGlow(color: string, size: number): HTMLCanvasElement {
     return this.make(`glow${color}${size}`, size, size, (g) => {
       const grad = g.createRadialGradient(0, 0, 0, 0, 0, size / 2);
       grad.addColorStop(0, color + 'ee');

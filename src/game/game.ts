@@ -3,12 +3,14 @@ import { Music } from '../audio/music';
 import { AFTER, BEFORE, INTRO } from '../data/dialogues';
 import { nextStage, stageById, STAGES } from '../data/stages';
 import { Input } from '../input/input';
-import { applyStageResult, buyUpgrade, isShipUnlocked, isStageUnlocked, nextStageToPlay } from '../meta/progress';
+import { applyStageResult, buyUpgrade, isShipUnlocked, isStageUnlocked, nextStageToPlay, type ApplyOutcome } from '../meta/progress';
 import { Assets } from '../render/assets';
 import { View } from '../render/view';
 import { defaultSave, type SaveData } from '../save/schema';
 import { SaveStore, type KeyValueStore, MemoryStore } from '../save/storage';
+import type { Replay } from '../sim/replay';
 import type { StageId, StageResult } from '../sim/types';
+import type { WorldOptions } from '../sim/world';
 import { playDialogue } from '../ui/dialogue';
 import { MenuNav } from '../ui/dom';
 import { hangarScreen } from '../ui/hangar';
@@ -49,7 +51,11 @@ export class Game {
   stage: StageId = 'corail';
   campaignScore = 0;
   lastResult: StageResult | null = null;
+  /** Dernière partie terminée, pour « Revoir la partie » (le revoir ne change ni la sauvegarde ni le score). */
+  private watched: { replay: Replay; result: StageResult; outcome: ApplyOutcome } | null = null;
   private last = 0;
+  /** Images affichées depuis le lancement (mesures de bout en bout : octets alloués par image). */
+  private drawn = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -92,6 +98,7 @@ export class Game {
   private loop(t: number): void {
     const dt = this.last ? t - this.last : 16.7;
     this.last = t;
+    this.drawn++;
     this.nav.pollGamepad();
     if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results')) {
       if (this.state === 'playing' && this.input.consumePause()) this.pause();
@@ -129,7 +136,7 @@ export class Game {
     this.state = s;
     const playing = s === 'playing';
     const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch;
-    this.touch.classList.toggle('hidden', !(playing && coarse));
+    this.touch.classList.toggle('hidden', !(playing && coarse && !this.session?.replaying));
     this.pauseBtn.classList.toggle('hidden', !playing);
     this.input.enabled = playing;
     if (!playing) this.input.touchFocus = false;
@@ -233,11 +240,24 @@ export class Game {
     const st = stageById(stage);
     if (st.index === 0) this.campaignScore = 0;
     const seed = this.params.seed ?? (Date.now() % 100000) + st.index;
+    this.startSession({ stage, ship: this.save.ship, difficulty: this.save.settings.difficulty, upgrades: { ...this.save.upgrades }, seed }, null);
+  }
+
+  /** Revoir la dernière partie : mêmes réglages, mêmes commandes, donc exactement la même partie. */
+  watch(): void {
+    if (!this.watched) return;
+    this.audio.ui('ok');
+    this.ui.innerHTML = '';
+    this.startSession(this.watched.replay.opts, this.watched.replay);
+  }
+
+  private startSession(opts: WorldOptions, source: Replay | null): void {
+    const st = stageById(opts.stage);
     this.session = new Session(
-      { stage, ship: this.save.ship, difficulty: this.save.settings.difficulty, upgrades: { ...this.save.upgrades }, seed },
-      this.g, this.assets, this.view, this.input, this.audio, this.music,
+      opts, this.g, this.assets, this.view, this.input, this.audio, this.music,
       { onFinished: (r) => this.finish(r) },
-      this.params.bot, this.params.speed, this.save.progress.bestScore[stage] ?? 0, this.save.settings.alwaysShowHitbox,
+      this.params.bot && !source, this.params.speed, this.save.progress.bestScore[opts.stage] ?? 0, this.save.settings.alwaysShowHitbox,
+      source,
     );
     this.session.fx.shakeEnabled = this.save.settings.shake;
     this.session.fx.calmFlashes = this.save.settings.calmFlashes;
@@ -249,15 +269,16 @@ export class Game {
 
   pause(): void {
     if (this.state !== 'playing') return;
+    const replaying = this.session?.replaying ?? false;
     this.setState('paused');
     this.audio.ui('back');
     this.nav.back = () => this.resume();
     pauseScreen(this.ui, {
       resume: () => this.resume(),
-      restart: () => this.launch(this.stage, false),
+      restart: () => (replaying ? this.watch() : this.launch(this.stage, false)),
       settings: () => this.settings(() => this.pauseAgain()),
-      quit: () => this.title(),
-    });
+      quit: () => (replaying ? this.showWatched() : this.title()),
+    }, replaying);
   }
 
   private pauseAgain(): void {
@@ -272,28 +293,41 @@ export class Game {
   }
 
   private finish(r: StageResult): void {
+    if (this.session?.replaying) {
+      this.showWatched();
+      return;
+    }
     this.lastResult = r;
     const out = applyStageResult(this.save, r);
+    this.watched = this.session ? { replay: this.session.recording(), result: r, outcome: out } : null;
     if (r.cleared) this.campaignScore += r.score;
     this.persist();
     this.music.play(r.cleared ? 'hangar' : 'titre');
-    const show = (): void => {
-      this.setState('results');
-      this.nav.back = null;
-      resultsScreen(this.ui, r, out, {
-        next: () => {
-          const nx = nextStage(r.stage);
-          if (r.cleared && !nx) this.ending();
-          else this.hangar(r.cleared && nx ? nx.id : r.stage);
-        },
-        retry: () => this.launch(r.stage, false),
-        menu: () => this.title(),
-      });
-    };
+    const show = (): void => this.showResults(r, out);
     if (r.cleared) {
       this.setState('dialogue');
       playDialogue(this.ui, AFTER[r.stage], show);
     } else show();
+  }
+
+  /** Retour à l'écran de résultats de la partie revue (rien n'est recompté). */
+  private showWatched(): void {
+    if (this.watched) this.showResults(this.watched.result, this.watched.outcome);
+  }
+
+  private showResults(r: StageResult, out: ApplyOutcome): void {
+    this.setState('results');
+    this.nav.back = null;
+    resultsScreen(this.ui, r, out, {
+      next: () => {
+        const nx = nextStage(r.stage);
+        if (r.cleared && !nx) this.ending();
+        else this.hangar(r.cleared && nx ? nx.id : r.stage);
+      },
+      retry: () => this.launch(r.stage, false),
+      menu: () => this.title(),
+      watch: this.watched ? () => this.watch() : undefined,
+    });
   }
 
   ending(): void {
@@ -331,11 +365,20 @@ export class Game {
       state: this.state,
       stage: this.stage,
       fps: Math.round(this.perf.fps),
+      drawn: this.drawn,
       quality: this.perf.level,
-      world: w ? { phase: w.phase, frame: w.frame, score: w.score, bullets: w.bullets.count, lives: w.player.lives, x: w.player.x, y: w.player.y } : null,
+      replaying: this.session?.replaying ?? false,
+      world: w
+        ? { phase: w.phase, frame: w.frame, score: w.score, bullets: w.bullets.count, lives: w.player.lives, bombs: w.player.bombs, bombsUsed: w.bombsUsed, focus: w.player.focus, x: w.player.x, y: w.player.y }
+        : null,
       save: this.save,
       stages: STAGES.length,
       imagesLoaded: this.assets.loaded,
     };
+  }
+
+  /** Rejeu de la partie en cours (ou de la dernière) : rejouable hors navigateur avec playReplay. */
+  replay(): { text: string; hash: string; frames: number } | null {
+    return this.session?.replay() ?? null;
   }
 }

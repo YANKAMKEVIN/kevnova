@@ -21,6 +21,21 @@ export function spawnPoint(path: PathSpec, xFrac: number): { x: number; y: numbe
   return { x: xFrac * FIELD_W, y: -30 };
 }
 
+/** Comme `spawnPoint`, mais écrit directement dans le mobile (aucun objet créé) et remet sa trajectoire à zéro. */
+export function placeAtSpawn(m: Mover, path: PathSpec, xFrac: number): void {
+  if (path.kind === 'cross') {
+    m.x = (path.dir ?? 1) > 0 ? -30 : FIELD_W + 30;
+    m.y = path.stopY ?? 120;
+  } else {
+    m.x = xFrac * FIELD_W;
+    m.y = -30;
+  }
+  m.x0 = m.x;
+  m.y0 = m.y;
+  m.t = 0;
+  m.arrivedAt = -1;
+}
+
 /**
  * Avance un mobile d'une image le long de sa trajectoire.
  * Fonctions pures du temps : un même ennemi suit toujours exactement le même chemin.

@@ -45,6 +45,16 @@ describe('gouverneur de performance', () => {
     expect(changes).toBe(2);
     expect(g.quality).toBeLessThan(0.7);
   });
+  it('ne regarde que les 90 dernières images (tampon circulaire)', () => {
+    const g = new PerfGovernor();
+    for (let i = 0; i < 30; i++) g.sample(100);
+    expect(g.fps).toBeCloseTo(10, 0);
+    let changed = false;
+    for (let i = 0; i < 90; i++) changed = g.sample(16.7) || changed;
+    expect(changed).toBe(false);
+    expect(g.level).toBe(0);
+    expect(g.fps).toBeCloseTo(60, 0);
+  });
 });
 
 describe('musique', () => {
