@@ -23,9 +23,12 @@ Lyse et son drone-lanterne Pilou pilotent l'Étincelle à travers cinq secteurs 
 | Bouger | Flèches, ZQSD ou WASD | Stick ou croix | Glisser n'importe où (déplacement relatif, le doigt ne cache jamais le vaisseau) |
 | Précision (lent, tir resserré, cœur visible) | Maj | LB / RB / X | Bouton PRÉCIS |
 | Nova | X, C ou Espace | A / B | Bouton NOVA |
-| Pause | Échap ou P | Start | Bouton ❚❚ |
+| Pause / reprendre | Échap ou P | Start | Bouton ❚❚ |
+| Menus et dialogues | Flèches, Entrée, Échap (Tab pour le bouton pause) | Croix, A valide / fait avancer, B revient, Start passe le dialogue | Toucher |
 
 Le tir est automatique.
+
+**Accessibilité** : tous les écrans se pilotent au clavier, à la manette et au doigt (zones de toucher d'au moins 44 px). Les lecteurs d'écran reçoivent le titre de chaque écran et chaque réplique de dialogue en entier (région `aria-live`) ; interrupteurs, choix de vaisseau, d'amélioration et de difficulté annoncent leur état (`aria-pressed`). Dans le hangar, le focus reste sur le bouton choisi.
 
 ## Technique
 
@@ -48,6 +51,9 @@ PW_PORT=5741 npm run e2e   # bout en bout sur un autre port (machine partagée)
 
 - **Tests unitaires (Vitest)** : RNG, motifs de tir (identiques au bit près pour une graine), hitbox et frôlement au pixel près, score et Nova, toutes les phases des 5 boss, apparition de chaque ennemi prévu, réserves d'ennemis et d'événements, parties de référence, rejeu (le bot joue chaque secteur en enregistrant, le rejeu sans bot le termine à l'identique), **allocations par image** (sonde V8 + garde statique : ni `new`, ni closure, ni tableau temporaire dans les fonctions appelées à chaque image), trajectoires, combat, frôlement, boss et phases, objets, sauvegarde (corruption, secours, migrations), hangar et progression, données du jeu, budget de performance, et **la campagne complète jouée par le bot** (3 vaisseaux × 5 secteurs × 2 difficultés).
 - **Tests de bout en bout (Playwright)** : le bot finit les 5 secteurs dans un vrai navigateur jusqu'à l'écran de fin, une partie jouée dans Chromium se rejoue dans Node avec la même empreinte, « Revoir la partie » (même empreinte, sauvegarde inchangée, pause, défaite, mobile), octets alloués par image par le rendu, stockage interdit et sauvegarde corrompue, boutons tactiles réels (Nova, Précis, pause), pause en arrière-plan, DPR plafonné, clavier et pause, hangar et sauvegarde après rechargement, réglages, cadence pendant un boss, glisser tactile et bouton Nova sur téléphone.
+- **Captures de référence** de l'interface (8 écrans × bureau et Pixel 7, `e2e/captures/`, canvas caché) : après un changement visuel voulu, `npx playwright test captures --update-snapshots` puis relire les images.
+- **Clavier, manette et lecteurs d'écran** (`e2e/clavier-manette.spec.ts`, fausse manette injectée) et **zones de toucher** mesurées sur Pixel 7.
+- **Perf mobile mesurée** (`e2e/perf-mobile.spec.ts`) : Pixel 7 émulé, processeur ralenti ×4, boss final à vitesse réelle : calcul JavaScript médian ~1 à 4 ms par image, résolution adaptative déclenchée. (Le Chromium des tests dessine le canvas en logiciel : la cadence y est bien plus basse que sur un vrai téléphone.)
 - **CI GitHub Actions** bloquante : rien n'est publié sur GitHub Pages si une étape échoue.
 
 Options d'URL pour les démos et les tests : `?bot=1` (pilote automatique), `?speed=8` (accéléré), `?stage=forge` (secteur direct), `?seed=42`, `?fresh=1` (partie neuve).
