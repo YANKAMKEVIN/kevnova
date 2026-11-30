@@ -10,15 +10,22 @@ const STABLE = '*, *::before, *::after { backdrop-filter: none !important; -webk
 
 const shot = async (page: Page, name: string): Promise<void> => {
   await page.mouse.move(0, 0); // aucun survol accidentel
-  await page.evaluate(() => {
+  await page.evaluate((css) => {
     document.getElementById('game')!.style.visibility = 'hidden';
+    const st = document.createElement('style');
+    st.id = 'captures-stables';
+    st.textContent = css;
+    document.head.appendChild(st);
     return document.fonts.ready;
-  });
+  }, STABLE);
   // Flous (backdrop-filter) et halos (drop-shadow) sont calculés différemment d'une version de Chromium à l'autre
   // (CI : 3 à 6 % de pixels différents sur le hangar et la fin) : on les neutralise pour comparer mise en page,
   // textes, couleurs et images.
-  await expect(page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', style: STABLE });
-  await page.evaluate(() => (document.getElementById('game')!.style.visibility = ''));
+  await expect(page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide' });
+  await page.evaluate(() => {
+    document.getElementById('game')!.style.visibility = '';
+    document.getElementById('captures-stables')?.remove();
+  });
 };
 
 async function title(page: Page): Promise<void> {

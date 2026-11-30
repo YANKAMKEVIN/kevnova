@@ -37,6 +37,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Tests de bout en bout (campagne complète par le bot, mobile, sauvegarde, perf)
         run: npm run e2e
+      - name: TEMPORAIRE diagnostic captures
+        if: failure()
+        run: for f in $(find test-results -name '*-diff.png' | head -4); do echo "=== $f"; base64 -w0 "$f"; echo; done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
