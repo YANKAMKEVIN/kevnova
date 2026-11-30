@@ -18,9 +18,9 @@ const shot = async (page: Page, name: string): Promise<void> => {
     document.head.appendChild(st);
     return document.fonts.ready;
   }, STABLE);
-  // Flous (backdrop-filter) et halos (drop-shadow) sont calculés différemment d'une version de Chromium à l'autre
-  // (CI : 3 à 6 % de pixels différents sur le hangar et la fin) : on les neutralise pour comparer mise en page,
-  // textes, couleurs et images.
+  // Flous (backdrop-filter) et halos (drop-shadow) neutralisés par précaution : leur rendu peut varier d'une
+  // version de Chromium à l'autre. Les métriques de police, elles, sont fixées par --font-render-hinting=none
+  // (playwright.config.ts) : c'était la vraie cause des écarts en CI.
   await expect(page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide' });
   await page.evaluate(() => {
     document.getElementById('game')!.style.visibility = '';
