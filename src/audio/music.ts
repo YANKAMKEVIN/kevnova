@@ -64,6 +64,9 @@ export class Music {
     const s = this.song;
     if (!ctx || !s) return;
     const stepDur = 60 / s.bpm / 4;
+    // Minuterie en retard (onglet ralenti par le navigateur, page bloquée) : on reprend à l'instant présent
+    // au lieu de jouer d'un coup toutes les notes manquées (rafale de sons et pic de calcul).
+    if (this.nextTime < ctx.currentTime - stepDur) this.nextTime = ctx.currentTime + 0.05;
     while (this.nextTime < ctx.currentTime + 0.15) {
       this.playStep(s, this.step, this.nextTime - ctx.currentTime);
       this.nextTime += stepDur;

@@ -82,3 +82,25 @@ test('performance : un combat de boss chargé tient la cadence', async ({ page }
   console.log(`i/s mesurées pendant le boss : ${d.fps}, balles : ${d.world?.bullets}`);
   expect(d.fps).toBeGreaterThan(25);
 });
+
+test('onglet caché : le son se coupe aussi dans les menus, puis revient', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?fresh=1');
+  await waitState(page, ['title']);
+  // Premier geste : débloque le son (règle des navigateurs) et lance la musique du titre.
+  await page.mouse.click(5, 5);
+  const audio = (): Promise<string | null> =>
+    page.evaluate(() => (window as unknown as { __kevnova: { audio: { ctx: AudioContext | null } } }).__kevnova.audio.ctx?.state ?? null);
+  await expect.poll(audio).toBe('running');
+  const hide = (hidden: boolean): Promise<void> =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await expect.poll(audio).toBe('suspended');
+  expect((await debug(page)).state).toBe('title');
+  await hide(false);
+  await expect.poll(audio).toBe('running');
+  expect(errors).toEqual([]);
+});

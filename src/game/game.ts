@@ -73,9 +73,8 @@ export class Game {
     this.applySettings();
     this.bindTouch();
     window.addEventListener('resize', () => this.resize());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state === 'playing') this.pause();
-    });
+    // Onglet caché : partie en pause et son coupé (la musique des menus ne joue pas en arrière-plan).
+    document.addEventListener('visibilitychange', () => this.sleep(document.hidden));
     // Le premier geste débloque l'audio (règle des navigateurs).
     const unlock = (): void => {
       this.audio.unlock();
@@ -369,7 +368,7 @@ export class Game {
     });
   }
 
-  /** Appli Android : l'appli passe derrière (partie en pause, son coupé) ou revient au premier plan. */
+  /** Onglet caché ou appli Android passée derrière (partie en pause, son coupé), ou retour au premier plan. */
   sleep(hidden: boolean): void {
     if (hidden && this.state === 'playing') this.pause();
     if (hidden) void this.audio.ctx?.suspend();
