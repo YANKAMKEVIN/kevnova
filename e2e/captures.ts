@@ -6,13 +6,18 @@ import { waitState } from './helpers';
  * animé. Régénérer après un changement VOULU : `npx playwright test captures --update-snapshots`, puis relire
  * les images de e2e/captures/.
  */
+const STABLE = '*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } img { filter: none !important; }';
+
 const shot = async (page: Page, name: string): Promise<void> => {
   await page.mouse.move(0, 0); // aucun survol accidentel
   await page.evaluate(() => {
     document.getElementById('game')!.style.visibility = 'hidden';
     return document.fonts.ready;
   });
-  await expect(page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide' });
+  // Flous (backdrop-filter) et halos (drop-shadow) sont calculés différemment d'une version de Chromium à l'autre
+  // (CI : 3 à 6 % de pixels différents sur le hangar et la fin) : on les neutralise pour comparer mise en page,
+  // textes, couleurs et images.
+  await expect(page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', style: STABLE });
   await page.evaluate(() => (document.getElementById('game')!.style.visibility = ''));
 };
 
