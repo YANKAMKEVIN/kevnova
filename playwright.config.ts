@@ -6,6 +6,10 @@ const port = Number(process.env.PW_PORT) || 4173;
 
 export default defineConfig({
   testDir: 'e2e',
+  // Captures de référence sans suffixe de plateforme (Linux en local comme en CI).
+  snapshotPathTemplate: '{testDir}/captures/{projectName}/{arg}{ext}',
+  // Petite tolérance : l'anticrénelage des polices varie d'une version de Chromium à l'autre.
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.2 } },
   timeout: 240_000,
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
@@ -22,7 +26,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
+    // Machine partagée : jamais le serveur d'un autre projet resté sur le port (waitState vérifie aussi window.__kevnova).
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });
