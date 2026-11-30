@@ -55,6 +55,10 @@ describe('aucune allocation dans la boucle chaude', () => {
     ['sim/patterns.ts', /export function firePattern\(/],
     ['sim/paths.ts', /export function stepPath\(/],
     ['sim/player.ts', /export function movePlayer\(/],
+    // Hors simulation, mais aussi à chaque image : commande du joueur et manette des menus.
+    ['input/input.ts', /\n {2}read\(ship: \{ x: number; y: number \}\): InputFrame/],
+    ['input/input.ts', /\n {2}private any\(list: string\[\]\): boolean/],
+    ['ui/dom.ts', /\n {2}pollGamepad\(\): void/],
   ];
   it.each(HOT)('%s %s : ni new, ni closure, ni tableau temporaire', (file, sig) => {
     const raw = body(file, sig);

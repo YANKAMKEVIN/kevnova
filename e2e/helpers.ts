@@ -37,3 +37,37 @@ export async function skipDialogue(page: Page): Promise<void> {
 
 export const replayOf = (page: Page): Promise<{ text: string; hash: string; frames: number } | null> =>
   page.evaluate(() => (window as unknown as { __kevnova: { replay(): { text: string; hash: string; frames: number } | null } }).__kevnova.replay());
+
+/**
+ * Fausse manette standard (Chromium headless n'en a pas) : `press(page, i, true)` enfonce le bouton i.
+ * À appeler avant `page.goto`.
+ */
+export async function fakeGamepad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = { id: 'manette de test', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad, null, null, null] });
+    (window as unknown as { __pad: (i: number, v: boolean) => void }).__pad = (i, v) => {
+      pad.buttons[i] = { pressed: v, touched: v, value: v ? 1 : 0 };
+    };
+  });
+}
+
+export const press = (page: Page, button: number, down: boolean): Promise<void> =>
+  page.evaluate(([i, v]) => (window as unknown as { __pad: (i: number, v: boolean) => void }).__pad(i as number, v as boolean), [button, down]);
+
+/** Appui bref sur un bouton de manette (assez long pour être vu par la boucle à 60 i/s). */
+export async function tapPad(page: Page, button: number): Promise<void> {
+  await press(page, button, true);
+  await page.waitForTimeout(120);
+  await press(page, button, false);
+  await page.waitForTimeout(120);
+}
+
+export const PAD = { A: 0, B: 1, START: 9, UP: 12, DOWN: 13 } as const;
+
+/** Une partie lancée directement sur un secteur (sans dialogue), prête à jouer. */
+export async function playing(page: Page, query = 'stage=corail&seed=1'): Promise<void> {
+  await page.goto(`/?fresh=1&${query}`);
+  await waitState(page, ['playing']);
+}

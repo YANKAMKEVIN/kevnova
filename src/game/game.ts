@@ -100,8 +100,10 @@ export class Game {
     this.last = t;
     this.drawn++;
     this.nav.pollGamepad();
-    if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results')) {
+    // Réglages ouverts depuis la pause : la partie figée reste visible derrière.
+    if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results' || this.state === 'settings')) {
       if (this.state === 'playing' && this.input.consumePause()) this.pause();
+      else if (this.state === 'paused' && this.input.consumePause()) this.resume();
       this.session.paused = this.state !== 'playing';
       this.session.frame(dt);
       if (this.state === 'playing' && this.perf.sample(dt)) {
@@ -140,6 +142,7 @@ export class Game {
     this.pauseBtn.classList.toggle('hidden', !playing);
     this.input.enabled = playing;
     if (!playing) this.input.touchFocus = false;
+    this.nav.start = null;
   }
 
   // ---------- Écrans ----------
@@ -271,8 +274,10 @@ export class Game {
     if (this.state !== 'playing') return;
     const replaying = this.session?.replaying ?? false;
     this.setState('paused');
+    this.input.clearQueued();
     this.audio.ui('back');
     this.nav.back = () => this.resume();
+    this.nav.start = this.nav.back;
     pauseScreen(this.ui, {
       resume: () => this.resume(),
       restart: () => (replaying ? this.watch() : this.launch(this.stage, false)),
@@ -288,6 +293,7 @@ export class Game {
 
   resume(): void {
     this.ui.innerHTML = '';
+    this.input.clearQueued();
     this.audio.ui('ok');
     this.setState('playing');
   }
@@ -355,6 +361,10 @@ export class Game {
     this.pauseBtn.addEventListener('pointerdown', (e) => {
       stop(e);
       this.pause();
+    });
+    // Au clavier (Tab puis Entrée/Espace), seul « click » arrive (detail 0) : la pause doit marcher aussi.
+    this.pauseBtn.addEventListener('click', (e) => {
+      if (e.detail === 0) this.pause();
     });
   }
 

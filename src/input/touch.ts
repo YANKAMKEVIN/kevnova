@@ -11,11 +11,11 @@ export function dragTarget(
   fingerX: number,
   fingerY: number,
   sensitivity: number,
+  out: { x: number; y: number } = { x: 0, y: 0 },
 ): { x: number; y: number } {
-  return {
-    x: start.shipX + (fingerX - start.fingerX) * sensitivity,
-    y: start.shipY + (fingerY - start.fingerY) * sensitivity,
-  };
+  out.x = start.shipX + (fingerX - start.fingerX) * sensitivity;
+  out.y = start.shipY + (fingerY - start.fingerY) * sensitivity;
+  return out;
 }
 
 /** Zone morte des sticks analogiques, avec remise à l'échelle pour garder la précision. */
