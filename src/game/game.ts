@@ -7,7 +7,7 @@ import { applyStageResult, buyUpgrade, isShipUnlocked, isStageUnlocked, nextStag
 import { Assets } from '../render/assets';
 import { View } from '../render/view';
 import { defaultSave, type SaveData } from '../save/schema';
-import { SaveStore, type KeyValueStore, MemoryStore } from '../save/storage';
+import { SaveStore } from '../save/storage';
 import type { Replay } from '../sim/replay';
 import type { StageId, StageResult } from '../sim/types';
 import type { WorldOptions } from '../sim/world';
@@ -19,19 +19,9 @@ import { loadingScreen, stagesScreen, titleScreen } from '../ui/screens';
 import { parseParams, type GameParams } from './params';
 import { PerfGovernor } from './perf';
 import { Session } from './session';
+import { storage } from './stockage';
 
 export type GameState = 'loading' | 'title' | 'stages' | 'hangar' | 'dialogue' | 'playing' | 'paused' | 'results' | 'settings' | 'ending';
-
-function storage(): KeyValueStore {
-  try {
-    const k = '__kevnova_test__';
-    localStorage.setItem(k, '1');
-    localStorage.removeItem(k);
-    return localStorage;
-  } catch {
-    return new MemoryStore();
-  }
-}
 
 /** Chef d'orchestre : enchaîne les écrans, lance les secteurs et tient la sauvegarde à jour. */
 export class Game {
