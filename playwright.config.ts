@@ -1,6 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const executablePath = process.env.PW_CHROMIUM || undefined;
+/**
+ * Sous Linux, Chromium arrondit la largeur des lettres selon le réglage de lissage de la machine (fontconfig) :
+ * d'une machine à l'autre les textes changent de largeur et les captures de référence divergent (CI : retours
+ * à la ligne différents dans le hangar). Sans ce lissage, les métriques ne dépendent plus de la machine.
+ */
+const args = ['--font-render-hinting=none'];
 /** Port du serveur de prévisualisation (PW_PORT pour éviter les collisions sur une machine partagée). */
 const port = Number(process.env.PW_PORT) || 4173;
 
@@ -17,11 +23,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'off',
-    launchOptions: { executablePath },
+    launchOptions: { executablePath, args },
   },
   projects: [
-    { name: 'bureau', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions: { executablePath } }, testIgnore: /mobile/ },
-    { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions: { executablePath } }, testMatch: /mobile/ },
+    { name: 'bureau', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions: { executablePath, args } }, testIgnore: /mobile/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions: { executablePath, args } }, testMatch: /mobile/ },
   ],
   webServer: {
     command: `npx vite preview --port ${port} --strictPort`,
