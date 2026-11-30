@@ -88,6 +88,7 @@ export function settingsScreen(root: HTMLElement, save: SaveData, change: (s: Se
     const k = b.dataset.tog as 'shake' | 'calmFlashes' | 'alwaysShowHitbox';
     s[k] = !s[k];
     b.classList.toggle('on', s[k]);
+    b.setAttribute('aria-pressed', String(s[k]));
     change(s);
   });
   let armed = false;
