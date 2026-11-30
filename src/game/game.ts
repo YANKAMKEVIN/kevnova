@@ -47,6 +47,8 @@ export class Game {
   readonly perf = new PerfGovernor();
   readonly nav: MenuNav;
   private readonly g: CanvasRenderingContext2D;
+  /** Téléphone tenu à l'horizontale : la consigne « Tourne ton téléphone » (styles.css) cache le terrain. */
+  private readonly sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   session: Session | null = null;
   stage: StageId = 'corail';
   campaignScore = 0;
@@ -101,7 +103,8 @@ export class Game {
     this.nav.pollGamepad();
     // Réglages ouverts depuis la pause : la partie figée reste visible derrière.
     if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results' || this.state === 'settings')) {
-      if (this.state === 'playing' && this.input.consumePause()) this.pause();
+      // Terrain caché par la consigne de rotation : la partie ne continue pas sans que le joueur la voie.
+      if (this.state === 'playing' && (this.sideways.matches || this.input.consumePause())) this.pause();
       else if (this.state === 'paused' && this.input.consumePause()) this.resume();
       this.session.paused = this.state !== 'playing';
       this.session.frame(dt);
@@ -292,6 +295,7 @@ export class Game {
   }
 
   resume(): void {
+    if (this.sideways.matches) return;
     this.ui.innerHTML = '';
     this.input.clearQueued();
     this.audio.ui('ok');
