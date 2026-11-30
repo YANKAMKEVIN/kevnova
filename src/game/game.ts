@@ -137,7 +137,8 @@ export class Game {
   private setState(s: GameState): void {
     this.state = s;
     const playing = s === 'playing';
-    const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch;
+    // Appli Android (classe « natif ») : écran tactile, même si la WebView annonce un pointeur fin.
+    const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch || document.documentElement.classList.contains('natif');
     this.touch.classList.toggle('hidden', !(playing && coarse && !this.session?.replaying));
     this.pauseBtn.classList.toggle('hidden', !playing);
     this.input.enabled = playing;
