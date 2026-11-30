@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { makeMelody, SONGS } from '../src/audio/music';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AudioEngine } from '../src/audio/engine';
+import { makeMelody, Music, SONGS } from '../src/audio/music';
 import { parseParams } from '../src/game/params';
 import { PerfGovernor } from '../src/game/perf';
 import { deadzone, dragTarget } from '../src/input/touch';
@@ -69,5 +70,45 @@ describe('musique', () => {
   });
   it('une chanson par secteur, plus titre, hangar, boss et fin', () => {
     for (const k of ['titre', 'hangar', 's0', 's1', 's2', 's3', 's4', 'boss', 'fin']) expect(SONGS[k]).toBeDefined();
+  });
+  describe('séquenceur', () => {
+    afterEach(() => vi.useRealTimers());
+    /** Faux moteur : horloge audio réglée à la main, notes comptées. */
+    function fakeEngine(): { audio: AudioEngine; notes: () => number; at: (t: number) => void } {
+      const ctx = { currentTime: 0 };
+      let n = 0;
+      const audio = { ctx, musicBus: {}, tone: () => n++, noiseBurst: () => n++ } as unknown as AudioEngine;
+      return { audio, notes: () => n, at: (t) => (ctx.currentTime = t) };
+    }
+
+    it('programme les notes au fil de l’horloge audio', () => {
+      vi.useFakeTimers();
+      const f = fakeEngine();
+      const m = new Music(f.audio);
+      m.play('s0');
+      for (let t = 0.03; t <= 2; t += 0.03) {
+        f.at(t);
+        vi.advanceTimersByTime(30);
+      }
+      // Deux secondes à 132 bpm : ~17 doubles croches, quelques notes chacune.
+      expect(f.notes()).toBeGreaterThan(20);
+      expect(f.notes()).toBeLessThan(120);
+    });
+
+    it('minuterie très en retard (onglet ralenti) : pas de rafale des notes manquées', () => {
+      vi.useFakeTimers();
+      const f = fakeEngine();
+      const m = new Music(f.audio);
+      m.play('s0');
+      vi.advanceTimersByTime(30);
+      const before = f.notes();
+      // Une minute sans que la minuterie passe, puis un seul passage.
+      f.at(60);
+      vi.advanceTimersByTime(30);
+      // Avant la correction : ~2 100 pas rattrapés d'un coup (des milliers de notes) ; maintenant, deux pas au plus.
+      expect(f.notes() - before).toBeLessThan(20);
+      m.stop();
+      expect(m.current).toBe('');
+    });
   });
 });

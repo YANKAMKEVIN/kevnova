@@ -7,7 +7,7 @@ import { applyStageResult, buyUpgrade, isShipUnlocked, isStageUnlocked, nextStag
 import { Assets } from '../render/assets';
 import { View } from '../render/view';
 import { defaultSave, type SaveData } from '../save/schema';
-import { SaveStore, type KeyValueStore, MemoryStore } from '../save/storage';
+import { SaveStore } from '../save/storage';
 import type { Replay } from '../sim/replay';
 import type { StageId, StageResult } from '../sim/types';
 import type { WorldOptions } from '../sim/world';
@@ -19,19 +19,9 @@ import { loadingScreen, stagesScreen, titleScreen } from '../ui/screens';
 import { parseParams, type GameParams } from './params';
 import { PerfGovernor } from './perf';
 import { Session } from './session';
+import { storage } from './stockage';
 
 export type GameState = 'loading' | 'title' | 'stages' | 'hangar' | 'dialogue' | 'playing' | 'paused' | 'results' | 'settings' | 'ending';
-
-function storage(): KeyValueStore {
-  try {
-    const k = '__kevnova_test__';
-    localStorage.setItem(k, '1');
-    localStorage.removeItem(k);
-    return localStorage;
-  } catch {
-    return new MemoryStore();
-  }
-}
 
 /** Chef d'orchestre : enchaîne les écrans, lance les secteurs et tient la sauvegarde à jour. */
 export class Game {
@@ -47,6 +37,8 @@ export class Game {
   readonly perf = new PerfGovernor();
   readonly nav: MenuNav;
   private readonly g: CanvasRenderingContext2D;
+  /** Téléphone tenu à l'horizontale : la consigne « Tourne ton téléphone » (styles.css) cache le terrain. */
+  private readonly sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   session: Session | null = null;
   stage: StageId = 'corail';
   campaignScore = 0;
@@ -73,9 +65,8 @@ export class Game {
     this.applySettings();
     this.bindTouch();
     window.addEventListener('resize', () => this.resize());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state === 'playing') this.pause();
-    });
+    // Onglet caché : partie en pause et son coupé (la musique des menus ne joue pas en arrière-plan).
+    document.addEventListener('visibilitychange', () => this.sleep(document.hidden));
     // Le premier geste débloque l'audio (règle des navigateurs).
     const unlock = (): void => {
       this.audio.unlock();
@@ -102,7 +93,8 @@ export class Game {
     this.nav.pollGamepad();
     // Réglages ouverts depuis la pause : la partie figée reste visible derrière.
     if (this.session && (this.state === 'playing' || this.state === 'paused' || this.state === 'dialogue' || this.state === 'results' || this.state === 'settings')) {
-      if (this.state === 'playing' && this.input.consumePause()) this.pause();
+      // Terrain caché par la consigne de rotation : la partie ne continue pas sans que le joueur la voie.
+      if (this.state === 'playing' && (this.sideways.matches || this.input.consumePause())) this.pause();
       else if (this.state === 'paused' && this.input.consumePause()) this.resume();
       this.session.paused = this.state !== 'playing';
       this.session.frame(dt);
@@ -293,6 +285,7 @@ export class Game {
   }
 
   resume(): void {
+    if (this.sideways.matches) return;
     this.ui.innerHTML = '';
     this.input.clearQueued();
     this.audio.ui('ok');
@@ -369,7 +362,7 @@ export class Game {
     });
   }
 
-  /** Appli Android : l'appli passe derrière (partie en pause, son coupé) ou revient au premier plan. */
+  /** Onglet caché ou appli Android passée derrière (partie en pause, son coupé), ou retour au premier plan. */
   sleep(hidden: boolean): void {
     if (hidden && this.state === 'playing') this.pause();
     if (hidden) void this.audio.ctx?.suspend();
