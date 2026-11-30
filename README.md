@@ -46,7 +46,7 @@ Le tir est automatique.
 - **Simulation déterministe** à pas fixe (60 Hz), sans aucune dépendance au DOM : même graine + mêmes commandes = même partie.
 - **Rejeu déterministe** (`src/sim/replay.ts`) : chaque partie enregistre ses commandes (7 octets par image, quantifiées avant d'être jouées) ; rejouées sur la même graine, elles redonnent exactement la même partie, vérifiée par une empreinte FNV-1a de tout l'état. `window.__kevnova.replay()` renvoie le rejeu de la partie en cours ; le bouton « Revoir la partie » s'en sert. Cinq **parties de référence** (`tests/fixtures/rejeux-reference.json.gz`) sont rejouées à chaque CI : si l'équilibrage ou un motif change, même involontairement, le test le signale (régénération volontaire : `npm run rejeux:reference`).
 - **Pilote automatique** (`src/sim/bot.ts`) qui prédit les balles et choisit la manœuvre la plus sûre. Il joue toute la campagne dans les tests.
-- **Perf mobile** : aucune allocation dans la boucle chaude (balles en tableaux typés, objets, tirs, ennemis et tous les événements recyclés, salves mémorisées, HUD sans chaîne reconstruite, caches de sprites sans clé construite par appel), mesuré par un test qui compte les octets alloués par image dans V8 et par un profil mémoire du rendu dans Chromium (~10 Ko/image pendant un boss, surtout des nombres à virgule passés au canvas), canvas plafonné à 2× le devicePixelRatio, pause automatique quand l'onglet est caché, sprites pré-réduits à la taille d'écran, balles allongées pré-tournées (32 orientations), HUD dessiné dans le canvas, résolution adaptative si l'appareil passe sous 60 i/s.
+- **Perf mobile** : aucune allocation dans la boucle chaude (balles en tableaux typés, objets, tirs, ennemis et tous les événements recyclés, salves mémorisées, HUD sans chaîne reconstruite, caches de sprites sans clé construite par appel), mesuré par un test qui compte les octets alloués par image dans V8 et par un profil mémoire du rendu dans Chromium (~10 Ko/image pendant un boss, surtout des nombres à virgule passés au canvas), canvas plafonné à 2× le devicePixelRatio, pause automatique et son coupé quand l'onglet est caché (le séquenceur ne rattrape jamais d'un coup les notes manquées), pause quand le téléphone passe en paysage (la consigne « Tourne ton téléphone » cache alors le terrain), sprites pré-réduits à la taille d'écran, balles allongées pré-tournées (32 orientations), HUD dessiné dans le canvas, résolution adaptative si l'appareil passe sous 60 i/s.
 - **Sauvegarde versionnée et robuste** : enveloppe avec empreinte FNV-1a, copie de secours automatique, migrations (v1 → v2), réparation des champs invalides, refus des versions futures, aucun plantage si le stockage est plein ou interdit.
 - **Audio 100 % synthétisé** (Web Audio) : effets et musiques générées par séquenceur, aucun fichier audio.
 - **Illustrations** peintes générées avec Codex à partir d'un ADN de style verrouillé (`art/ecrire_prompts.py`), converties en WebP (`tools/assets.py`).
@@ -60,13 +60,25 @@ PW_PORT=5741 npm run e2e   # bout en bout sur un autre port (machine partagée)
 ```
 
 - **Tests unitaires (Vitest)** : RNG, motifs de tir (identiques au bit près pour une graine), hitbox et frôlement au pixel près, score et Nova, toutes les phases des 5 boss, apparition de chaque ennemi prévu, réserves d'ennemis et d'événements, parties de référence, rejeu (le bot joue chaque secteur en enregistrant, le rejeu sans bot le termine à l'identique), **allocations par image** (sonde V8 + garde statique : ni `new`, ni closure, ni tableau temporaire dans les fonctions appelées à chaque image), trajectoires, combat, frôlement, boss et phases, objets, sauvegarde (corruption, secours, migrations), hangar et progression, données du jeu, budget de performance, et **la campagne complète jouée par le bot** (3 vaisseaux × 5 secteurs × 2 difficultés).
-- **Tests de bout en bout (Playwright)** : le bot finit les 5 secteurs dans un vrai navigateur jusqu'à l'écran de fin, une partie jouée dans Chromium se rejoue dans Node avec la même empreinte, « Revoir la partie » (même empreinte, sauvegarde inchangée, pause, défaite, mobile), octets alloués par image par le rendu, stockage interdit et sauvegarde corrompue, boutons tactiles réels (Nova, Précis, pause), pause en arrière-plan, DPR plafonné, clavier et pause, hangar et sauvegarde après rechargement, réglages, cadence pendant un boss, glisser tactile et bouton Nova sur téléphone.
+- **Tests de bout en bout (Playwright)** : le bot finit les 5 secteurs dans un vrai navigateur jusqu'à l'écran de fin, une partie jouée dans Chromium se rejoue dans Node avec la même empreinte, « Revoir la partie » (même empreinte, sauvegarde inchangée, pause, défaite, mobile), octets alloués par image par le rendu, stockage interdit et sauvegarde corrompue, boutons tactiles réels (Nova, Précis, pause), pause en arrière-plan, pause au passage en paysage, son coupé onglet caché, DPR plafonné, clavier et pause, hangar et sauvegarde après rechargement, réglages, cadence pendant un boss, glisser tactile et bouton Nova sur téléphone.
 - **Captures de référence** de l'interface (8 écrans × bureau et Pixel 7, `e2e/captures/`, canvas caché) : après un changement visuel voulu, `npx playwright test captures --update-snapshots` puis relire les images.
 - **Clavier, manette et lecteurs d'écran** (`e2e/clavier-manette.spec.ts`, fausse manette injectée) et **zones de toucher** mesurées sur Pixel 7.
 - **Perf mobile mesurée** (`e2e/perf-mobile.spec.ts`) : Pixel 7 émulé, processeur ralenti ×4, boss final à vitesse réelle : calcul JavaScript médian ~1 à 4 ms par image, résolution adaptative déclenchée. (Le Chromium des tests dessine le canvas en logiciel : la cadence y est bien plus basse que sur un vrai téléphone.)
 - **CI GitHub Actions** bloquante : rien n'est publié sur GitHub Pages si une étape échoue.
 
 Options d'URL pour les démos et les tests : `?bot=1` (pilote automatique), `?speed=8` (accéléré), `?stage=forge` (secteur direct), `?seed=42`, `?fresh=1` (partie neuve).
+
+## À décider par Kevin
+
+Repérés pendant les tests, laissés tels quels parce que ce sont des choix de jeu ou d'interface :
+
+- **Positions arrondies au pixel** pour le dessin (net mais plus saccadé) ou non (actuel, plus fluide).
+- **Partager une partie par code** (le rejeu existe déjà, il manque l'écran pour l'exporter et l'importer).
+- **Aide des touches dans la pause** sur téléphone : elle montre le clavier, inutile au doigt.
+- **Score de campagne** : il n'est pas sauvegardé ; recharger la page en cours de campagne le remet à zéro.
+- **Intro puis briefing** : au premier lancement, le dialogue d'introduction enchaîne directement sur le secteur 1, sans passer par le hangar.
+- **Hangar sur petit téléphone** (375 × 667 et moins) : l'écran défile, le bouton « Décoller » est sous la ligne de flottaison. Le compacter changerait la mise en page.
+- **Téléphone en paysage** : le jeu demande de tourner le téléphone (portrait seulement) ; un vrai mode paysage serait une autre mise en page.
 
 ---
 Kevin Creations

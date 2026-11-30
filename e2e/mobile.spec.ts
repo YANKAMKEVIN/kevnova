@@ -113,3 +113,28 @@ test('mobile : revoir la partie masque les boutons de pilotage, la pause reste a
   await waitState(page, ['results']);
   expect(errors).toEqual([]);
 });
+
+test('mobile : tourner le téléphone en plein secteur met la partie en pause (terrain caché)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?fresh=1&stage=corail&seed=3');
+  await skipDialogue(page);
+  await waitState(page, ['playing']);
+  const portrait = page.viewportSize()!;
+  // Paysage : la consigne « Tourne ton téléphone » recouvre le terrain ; avant, la partie continuait dessous.
+  await page.setViewportSize({ width: portrait.height, height: portrait.width });
+  await expect(page.locator('#rotate')).toBeVisible();
+  await waitState(page, ['paused']);
+  const frozen = (await debug(page)).world!.frame;
+  // Reprendre est refusé tant que le terrain est caché (Échap, Start, P passent par là aussi).
+  await page.evaluate(() => (window as unknown as { __kevnova: { resume(): void } }).__kevnova.resume());
+  await page.waitForTimeout(400);
+  expect((await debug(page)).state).toBe('paused');
+  expect((await debug(page)).world!.frame).toBe(frozen);
+  // De retour en portrait : la pause attend le joueur.
+  await page.setViewportSize(portrait);
+  await expect(page.locator('#rotate')).toBeHidden();
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+  await waitState(page, ['playing']);
+  await expect.poll(async () => (await debug(page)).world!.frame, { timeout: 5_000 }).toBeGreaterThan(frozen);
+  expect(errors).toEqual([]);
+});
