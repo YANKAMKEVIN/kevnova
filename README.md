@@ -16,6 +16,16 @@ Lyse et son drone-lanterne Pilou pilotent l'Étincelle à travers cinq secteurs 
 - **3 difficultés** (Doux, Normal, Infernal), rangs S/A/B/C par secteur, records.
 - **Revoir la partie** : depuis l'écran de résultats, la dernière partie est rejouée telle quelle (victoire ou défaite), sans rien changer à la sauvegarde.
 
+## Appli Android
+
+APK installable (Capacitor), plein écran et en portrait, icône (l’Étincelle devant la Nébuleuse Corail) et écran de démarrage tirés des illustrations du jeu. L’APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevnova/releases/latest/download/kevnova.apk> (l’ouvrir, puis autoriser l’installation).
+
+- Bouton retour : il met la partie en pause (une deuxième fois, elle reprend), revient à l’écran précédent dans les menus (comme Échap), laisse les dialogues ouverts (bouton « Passer ») et ne quitte l’appli que depuis l’écran titre.
+- Quand l’appli passe derrière, la partie se met en pause et le son se coupe.
+- Tout est embarqué, polices comprises : l’appli marche hors ligne (pas de service worker dans l’appli).
+
+La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : réglages, secteurs, hangar, dialogue, vaisseau piloté au doigt, pause, arrière-plan, téléphone couché, « Abandonner ») puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Commandes
 
 | | Clavier | Manette | Tactile |

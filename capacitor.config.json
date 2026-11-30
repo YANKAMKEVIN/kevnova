@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevnova",
+  "appName": "Nova Strike",
+  "webDir": "dist",
+  "backgroundColor": "#0b0f2a",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#0b0f2a",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

@@ -45,7 +45,7 @@ export class Game {
   readonly music = new Music(this.audio);
   readonly input: Input;
   readonly perf = new PerfGovernor();
-  private readonly nav: MenuNav;
+  readonly nav: MenuNav;
   private readonly g: CanvasRenderingContext2D;
   session: Session | null = null;
   stage: StageId = 'corail';
@@ -137,7 +137,8 @@ export class Game {
   private setState(s: GameState): void {
     this.state = s;
     const playing = s === 'playing';
-    const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch;
+    // Appli Android (classe « natif ») : écran tactile, même si la WebView annonce un pointeur fin.
+    const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch || document.documentElement.classList.contains('natif');
     this.touch.classList.toggle('hidden', !(playing && coarse && !this.session?.replaying));
     this.pauseBtn.classList.toggle('hidden', !playing);
     this.input.enabled = playing;
@@ -366,6 +367,14 @@ export class Game {
     this.pauseBtn.addEventListener('click', (e) => {
       if (e.detail === 0) this.pause();
     });
+  }
+
+  /** Appli Android : l'appli passe derrière (partie en pause, son coupé) ou revient au premier plan. */
+  sleep(hidden: boolean): void {
+    if (hidden && this.state === 'playing') this.pause();
+    if (hidden) void this.audio.ctx?.suspend();
+    else if (this.audio.ctx?.state === 'suspended') void this.audio.ctx.resume();
+    this.persist();
   }
 
   /** Données exposées aux tests de bout en bout. */

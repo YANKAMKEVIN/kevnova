@@ -1,0 +1,16 @@
+{
+  "$comment": "Kit mobile : icône = l'Étincelle peinte (public/assets/img/ship_etincelle.webp, détourée) devant la Nébuleuse Corail (public/assets/img/fond_corail.webp). appId et nom : capacitor.config.json. heroScale : taille du vaisseau dans l'icône ronde (ses ailes touchaient le bord).",
+  "icon": {
+    "foreground": "public/assets/img/ship_etincelle.webp",
+    "background": "public/assets/img/fond_corail.webp",
+    "backgroundCrop": {
+      "left": 0,
+      "top": 256,
+      "width": 1024,
+      "height": 1024
+    },
+    "color": "#0b0f2a",
+    "glow": "#4fe3ff",
+    "heroScale": 0.68
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "kevnova",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "NOVA STRIKE : shoot'em up vertical original (bullet hell). Rallume la dernière étoile.",
   "type": "module",
@@ -15,14 +15,20 @@
     "e2e": "playwright test",
     "assets": "python3 tools/assets.py",
     "rejeux:reference": "tsx tools/rejeux-reference.ts",
-    "check": "npm run typecheck && npm run lint && npm run test:cover && npm run build && npm run e2e"
+    "check": "npm run typecheck && npm run lint && npm run test:cover && npm run build && npm run e2e",
+    "mobile:sync": "npm run build && node mobile/check-dist.mjs && cap sync android",
+    "mobile:icones": "node mobile/icones.mjs",
+    "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
+    "mobile:test": "node e2e/android.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",
+    "sharp": "0.35.5",
     "tsx": "^4.23.15",
     "typescript": "5.9",
     "typescript-eslint": "^8.74.0",
@@ -30,6 +36,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
     "@fontsource/chakra-petch": "^5.3.0",
     "@fontsource/unbounded": "^5.3.0"
   }
