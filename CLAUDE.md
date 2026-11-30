@@ -15,7 +15,8 @@ Shoot'em up vertical (bullet hell) dans le navigateur : TypeScript strict, Vite,
 7. **Sauvegarde** : tout changement de format incrémente `SAVE_VERSION` (`src/save/schema.ts`), ajoute une migration dans `src/save/migrations.ts` et un test. Jamais d'écrasement d'une sauvegarde plus récente ; un JSON corrompu ou un stockage interdit ne doit jamais empêcher de jouer.
 8. **Format de rejeu** (`NSR1`, `src/sim/replay.ts`) : tout changement incrémente `REPLAY_VERSION`, avec un test.
 9. Interface en français ; utilisable au clavier, à la manette et au doigt (cibles larges, `aria-label`). Tout nouvel écran ou bouton est couvert par un test de bout en bout (et mobile si c'est tactile).
-10. Ne jamais désactiver ni sauter un test pour obtenir du vert. Commits petits, en français.
+10. Accessibilité : tout bouton se pilote au clavier, à la manette (`MenuNav`, `e2e/clavier-manette.spec.ts` avec `fakeGamepad`) et au doigt (≥ 44 px, `e2e/cibles-mobile.spec.ts`). Un menu qui s'ouvre ou se ferme pendant la partie appelle `input.clearQueued()` : les appuis faits dans le menu ne doivent jamais devenir une Nova ou une pause en jeu.
+11. Ne jamais désactiver ni sauter un test pour obtenir du vert. Commits petits, en français.
 
 ## Commandes
 
@@ -25,6 +26,7 @@ npm run dev                  # jeu en local
 npm run check                # tout : types + lint + tests + couverture + build + bout en bout
 npm test                     # tests unitaires (Vitest)
 PW_PORT=5741 npm run e2e     # bout en bout sur un autre port (machine partagée)
+npx playwright test captures --update-snapshots   # régénère les captures de référence (changement visuel VOULU), relire e2e/captures/
 npm run rejeux:reference     # régénère les parties de référence (changement VOULU de la simulation)
 npx tsx tools/balance.ts     # équilibrage : le bot joue chaque secteur avec chaque vaisseau
 ```

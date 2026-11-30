@@ -60,7 +60,7 @@ test('revoir : pause, revoir depuis le début, retour aux résultats', async ({ 
 
   await page.keyboard.press('Escape');
   await waitState(page, ['paused']);
-  await expect(page.getByText('Revoir : la partie enregistrée est figée.')).toBeVisible();
+  await expect(page.locator('#ui').getByText('Revoir : la partie enregistrée est figée.')).toBeVisible();
   await page.getByRole('button', { name: 'Revoir depuis le début' }).click();
   await waitState(page, ['playing']);
   expect((await debug(page)).world!.frame).toBeLessThan(600);

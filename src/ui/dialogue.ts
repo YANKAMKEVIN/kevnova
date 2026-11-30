@@ -1,5 +1,5 @@
 import { SPEAKERS, type Line } from '../data/dialogues';
-import { esc, img, mount } from './dom';
+import { announce, esc, img, mount } from './dom';
 
 /** Dialogue illustré : touche, clic, Entrée ou Espace pour avancer ; « Passer » pour tout sauter. */
 export function playDialogue(root: HTMLElement, lines: Line[], done: () => void): void {
@@ -30,7 +30,10 @@ export function playDialogue(root: HTMLElement, lines: Line[], done: () => void)
       e.stopPropagation();
       finish();
     });
+    // Le texte s'écrit lettre à lettre à l'écran ; les lecteurs d'écran reçoivent la réplique entière d'un coup.
+    announce(`${sp.name} : ${line.text}`);
     const txt = el.querySelector<HTMLElement>('.txt')!;
+    txt.setAttribute('aria-hidden', 'true');
     typed = 0;
     if (timer) clearInterval(timer);
     timer = setInterval(() => {

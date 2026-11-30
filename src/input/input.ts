@@ -12,6 +12,8 @@ const KEYS = {
   pause: ['Escape', 'KeyP'],
 };
 
+const pressed = (pad: Gamepad, i: number): boolean => !!pad.buttons[i]?.pressed;
+
 /** Clavier (QWERTY et AZERTY), manette et tactile réunis en une commande par image. */
 export class Input {
   private down = new Set<string>();
@@ -26,6 +28,9 @@ export class Input {
   sensitivity = 1;
   usedTouch = false;
   enabled = true;
+  /** Commande rendue par `read` : réutilisée à chaque image (l'enregistreur la copie avant de la jouer). */
+  private readonly out: InputFrame = { dx: 0, dy: 0, focus: false, bomb: false, target: null };
+  private readonly target = { x: 0, y: 0 };
 
   constructor(
     private readonly surface: HTMLElement,
@@ -82,10 +87,11 @@ export class Input {
   }
 
   private any(list: string[]): boolean {
-    return list.some((k) => this.down.has(k));
+    for (let i = 0; i < list.length; i++) if (this.down.has(list[i]!)) return true;
+    return false;
   }
 
-  /** Commande de l'image courante. `ship` sert d'ancre au glisser tactile. */
+  /** Commande de l'image courante. `ship` sert d'ancre au glisser tactile. Objet réutilisé : le copier pour le garder. */
   read(ship: { x: number; y: number }): InputFrame {
     let dx = (this.any(KEYS.right) ? 1 : 0) - (this.any(KEYS.left) ? 1 : 0);
     let dy = (this.any(KEYS.down) ? 1 : 0) - (this.any(KEYS.up) ? 1 : 0);
@@ -93,34 +99,60 @@ export class Input {
     let bomb = this.bombQueued;
     this.bombQueued = false;
 
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const pad of pads) {
-      if (!pad) continue;
-      const ax = deadzone(pad.axes[0] ?? 0);
-      const ay = deadzone(pad.axes[1] ?? 0);
-      const b = (i: number): boolean => !!pad.buttons[i]?.pressed;
-      if (ax || ay) {
-        dx = ax;
-        dy = ay;
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+    if (pads) {
+      for (let i = 0; i < pads.length; i++) {
+        const pad = pads[i];
+        if (!pad) continue;
+        const ax = deadzone(pad.axes[0] ?? 0);
+        const ay = deadzone(pad.axes[1] ?? 0);
+        if (ax || ay) {
+          dx = ax;
+          dy = ay;
+        }
+        if (pressed(pad, 14)) dx = -1;
+        if (pressed(pad, 15)) dx = 1;
+        if (pressed(pad, 12)) dy = -1;
+        if (pressed(pad, 13)) dy = 1;
+        focus = focus || pressed(pad, 2) || pressed(pad, 4) || pressed(pad, 5) || pressed(pad, 7);
+        const bombBtn = pressed(pad, 0) || pressed(pad, 1);
+        if (bombBtn && !this.padBomb) bomb = true;
+        this.padBomb = bombBtn;
+        if (pressed(pad, 9) && !this.padPause) this.pauseQueued = true;
+        this.padPause = pressed(pad, 9);
       }
-      if (b(14)) dx = -1;
-      if (b(15)) dx = 1;
-      if (b(12)) dy = -1;
-      if (b(13)) dy = 1;
-      focus = focus || b(2) || b(4) || b(5) || b(7);
-      const bombBtn = b(0) || b(1);
-      if (bombBtn && !this.padBomb) bomb = true;
-      this.padBomb = bombBtn;
-      if (b(9) && !this.padPause) this.pauseQueued = true;
-      this.padPause = b(9);
     }
 
     let target: { x: number; y: number } | null = null;
     if (this.fingerField) {
       if (!this.drag) this.drag = { fingerX: this.fingerField.x, fingerY: this.fingerField.y, shipX: ship.x, shipY: ship.y };
-      target = dragTarget(this.drag, this.fingerField.x, this.fingerField.y, this.sensitivity);
+      target = dragTarget(this.drag, this.fingerField.x, this.fingerField.y, this.sensitivity, this.target);
     }
-    return { dx, dy, focus, bomb, target };
+    const out = this.out;
+    out.dx = dx;
+    out.dy = dy;
+    out.focus = focus;
+    out.bomb = bomb;
+    out.target = target;
+    return out;
+  }
+
+  /**
+   * Oublie les appuis faits dans un menu (Espace sur « Reprendre », Échap pour sortir de la pause...) :
+   * sinon, à la reprise, ils déclenchaient une Nova ou remettaient aussitôt en pause. Les boutons de manette
+   * encore enfoncés devront être relâchés avant de compter.
+   */
+  clearQueued(): void {
+    this.bombQueued = false;
+    this.pauseQueued = false;
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+    if (!pads) return;
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (!pad) continue;
+      this.padBomb = pressed(pad, 0) || pressed(pad, 1);
+      this.padPause = pressed(pad, 9);
+    }
   }
 
   /** Recale l'ancre du glisser quand le vaisseau est bloqué au bord. */
@@ -136,8 +168,7 @@ export class Input {
 
   reset(): void {
     this.down.clear();
-    this.bombQueued = false;
-    this.pauseQueued = false;
+    this.clearQueued();
     this.drag = null;
   }
 }
