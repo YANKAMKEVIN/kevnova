@@ -4,7 +4,7 @@ import { STAGES } from '../data/stages';
 import { UPGRADES } from '../data/upgrades';
 import { NO_UPGRADES, type Difficulty, type Rank, type ShipId, type StageId, type Upgrades } from '../sim/types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface Settings {
   music: number;
@@ -23,6 +23,8 @@ export interface Progress {
   bestScore: Partial<Record<StageId, number>>;
   endingSeen: boolean;
   plays: number;
+  /** Premier geste guidé fait (main fantôme du premier secteur) : elle ne revient plus. */
+  guided: boolean;
 }
 
 export interface Stats {
@@ -50,7 +52,7 @@ export function defaultSave(now = 0): SaveData {
     createdAt: now,
     updatedAt: now,
     settings: { music: 0.7, sfx: 0.8, shake: true, calmFlashes: false, difficulty: 'normal', touchSensitivity: 1, alwaysShowHitbox: false },
-    progress: { cleared: [], bestRank: {}, bestScore: {}, endingSeen: false, plays: 0 },
+    progress: { cleared: [], bestRank: {}, bestScore: {}, endingSeen: false, plays: 0, guided: false },
     wallet: { shards: 0, earned: 0 },
     upgrades: { ...NO_UPGRADES },
     ship: 'etincelle',
@@ -111,7 +113,7 @@ export function sanitize(raw: unknown, now = 0): SaveData {
     createdAt: num(r.createdAt, now, 0, BIG * 10),
     updatedAt: num(r.updatedAt, now, 0, BIG * 10),
     settings,
-    progress: { cleared, bestRank, bestScore, endingSeen: bool(p.endingSeen, false), plays: int(p.plays, 0, 0, BIG) },
+    progress: { cleared, bestRank, bestScore, endingSeen: bool(p.endingSeen, false), plays: int(p.plays, 0, 0, BIG), guided: bool(p.guided, false) },
     wallet: { shards: int(w.shards, 0, 0, BIG), earned: int(w.earned, 0, 0, BIG) },
     upgrades,
     ship,
