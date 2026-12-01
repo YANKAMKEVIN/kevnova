@@ -25,6 +25,13 @@ export const MIGRATIONS: Record<number, (d: Loose) => Loose> = {
       stats: {},
     };
   },
+  // v2 -> v3 : drapeau du premier geste guidé. Qui a déjà joué une partie sait piloter : pas de main fantôme.
+  2: (d) => {
+    const progress = (d.progress ?? {}) as Loose;
+    const plays = typeof progress.plays === 'number' ? progress.plays : 0;
+    const cleared = Array.isArray(progress.cleared) ? progress.cleared.length : 0;
+    return { ...d, version: 3, progress: { ...progress, guided: plays > 0 || cleared > 0 } };
+  },
 };
 
 export class FutureSaveError extends Error {

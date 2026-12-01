@@ -1,5 +1,5 @@
-import { STAGES } from '../data/stages';
-import { isStageUnlocked } from '../meta/progress';
+import { stageById, STAGES } from '../data/stages';
+import { isStageUnlocked, nextStageToPlay } from '../meta/progress';
 import type { SaveData } from '../save/schema';
 import type { StageId } from '../sim/types';
 import { esc, img, mount, on } from './dom';
@@ -11,19 +11,25 @@ export interface TitleActions {
   settings: () => void;
 }
 
+/**
+ * Accueil à un seul gros bouton, sous le pouce (centré à 75 % de la hauteur) : il dit où l'on va.
+ * Secteurs, hangar et réglages restent là, en boutons discrets.
+ */
 export function titleScreen(root: HTMLElement, save: SaveData, a: TitleActions): void {
   const started = save.progress.cleared.length > 0;
+  const next = stageById(nextStageToPlay(save));
   const el = mount(
     root,
     `<div class="art" style="background-image:url('${img('key_art')}')"></div>
-     <h1 class="logo">NOVA <span>STRIKE</span></h1>
-     <p class="tagline">Rallume la dernière étoile</p>
-     <div class="menu">
-       <button class="btn primary" data-act="play" data-autofocus>${started ? 'Continuer' : 'Jouer'}</button>
-       <button class="btn" data-act="stages">Secteurs</button>
-       <button class="btn" data-act="hangar">Hangar</button>
-       <button class="btn" data-act="settings">Réglages</button>
-     </div>
+     <div class="brand"><h1 class="logo">NOVA <span>STRIKE</span></h1>
+     <p class="tagline">Rallume la dernière étoile</p></div>
+     <div class="hero-slot"><button class="btn primary hero" data-act="play" data-testid="principal" data-autofocus>
+       <span class="hero-label">${started ? 'Continuer' : 'Jouer'}</span><span class="hero-sub">${esc(next.subtitle)} · ${esc(next.name)}</span></button></div>
+     <nav class="more" aria-label="Autres choix">
+       <button class="btn small ghost" data-act="stages">Secteurs</button>
+       <button class="btn small ghost" data-act="hangar">Hangar</button>
+       <button class="btn small ghost" data-act="settings">Réglages</button>
+     </nav>
      <p class="foot"><span class="wallet"><img src="${img('icone_eclat')}" alt="">${save.wallet.shards}</span> · ${save.progress.cleared.length}/5 secteurs · Kevin Creations</p>`,
     'screen title',
   );

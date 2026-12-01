@@ -51,6 +51,19 @@ describe('migrations', () => {
     expect(s.settings.music).toBe(0.3);
     expect(s.settings.difficulty).toBe('infernal');
   });
+  it('v2 → v3 : qui a déjà joué ne revoit pas la main fantôme, un nouveau joueur la verra', () => {
+    const base = { version: 2, settings: {}, wallet: { shards: 12 }, upgrades: {}, ship: 'etincelle', stats: {} };
+    const vet = sanitize(migrate({ ...base, progress: { cleared: [], bestRank: {}, bestScore: {}, endingSeen: false, plays: 3 } }));
+    expect(vet.version).toBe(3);
+    expect(vet.progress.guided).toBe(true);
+    expect(vet.progress.plays).toBe(3);
+    expect(vet.wallet.shards).toBe(12);
+    const fresh = sanitize(migrate({ ...base, progress: { cleared: [], plays: 0 } }));
+    expect(fresh.progress.guided).toBe(false);
+    expect(sanitize(migrate({ ...base, progress: 'abîmé' })).progress.guided).toBe(false);
+    // Une v1 qui avait déjà ouvert des secteurs passe par v2 puis v3 : le joueur sait piloter.
+    expect(sanitize(migrate({ version: 1, unlocked: 2, shards: 5 })).progress.guided).toBe(true);
+  });
   it('une sauvegarde sans version est traitée comme v1', () => {
     expect(sanitize(migrate({ shards: 10 })).wallet.shards).toBe(10);
   });

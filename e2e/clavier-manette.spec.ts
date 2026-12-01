@@ -75,8 +75,7 @@ test('manette : A fait avancer les dialogues et Start les passe (avant : bloqué
   const first = await txt.textContent();
   await tapPad(page, PAD.A); // ligne suivante
   await expect.poll(() => txt.textContent()).not.toBe(first);
-  await tapPad(page, PAD.START); // passe l'introduction
-  await tapPad(page, PAD.START); // passe le briefing du secteur
+  await tapPad(page, PAD.START); // passe l'introduction et le briefing du secteur, d'un coup
   await waitState(page, ['playing']);
   expect(errors).toEqual([]);
 });

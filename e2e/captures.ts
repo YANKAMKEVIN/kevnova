@@ -10,6 +10,8 @@ const STABLE = '*, *::before, *::after { backdrop-filter: none !important; -webk
 
 const shot = async (page: Page, name: string): Promise<void> => {
   await page.mouse.move(0, 0); // aucun survol accidentel
+  // Entrée de l'écran (fondu, lignes en file) terminée : la CI est plus lente, on ne capture jamais en plein fondu.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   await page.evaluate((css) => {
     document.getElementById('game')!.style.visibility = 'hidden';
     const st = document.createElement('style');
@@ -65,7 +67,7 @@ export function captureScreens(): void {
     await page.keyboard.press('Enter'); // affiche la réplique entière
     await page.waitForTimeout(300);
     await shot(page, 'dialogue');
-    await page.keyboard.press('Escape');
+    // Un seul Échap passe l'introduction et le briefing (un deuxième mettrait déjà la partie en pause).
     await page.keyboard.press('Escape');
     await waitState(page, ['playing']);
     await page.locator('#btn-pause').dispatchEvent('pointerdown');
