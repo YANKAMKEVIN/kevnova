@@ -1,4 +1,5 @@
 import { FIELD_H, FIELD_W, type InputFrame } from '../sim/types';
+import { isDrag } from '../meta/guide';
 import type { View } from '../render/view';
 import { deadzone, dragTarget, type DragState } from './touch';
 
@@ -28,6 +29,10 @@ export class Input {
   sensitivity = 1;
   usedTouch = false;
   enabled = true;
+  /** Premier geste guidé : vrai dès que le joueur a glissé, appuyé une direction ou poussé le stick. */
+  private gestured = false;
+  private pressX = 0;
+  private pressY = 0;
   /** Commande rendue par `read` : réutilisée à chaque image (l'enregistreur la copie avant de la jouer). */
   private readonly out: InputFrame = { dx: 0, dy: 0, focus: false, bomb: false, target: null };
   private readonly target = { x: 0, y: 0 };
@@ -50,6 +55,7 @@ export class Input {
       if (KEYS.bomb.includes(e.code) && !e.repeat) this.bombQueued = true;
       if (KEYS.pause.includes(e.code) && !e.repeat) this.pauseQueued = true;
       this.down.add(e.code);
+      if (KEYS.left.includes(e.code) || KEYS.right.includes(e.code) || KEYS.up.includes(e.code) || KEYS.down.includes(e.code)) this.gestured = true;
     } else {
       this.down.delete(e.code);
     }
@@ -60,13 +66,34 @@ export class Input {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.usedTouch = e.pointerType !== 'mouse';
     this.dragId = e.pointerId;
+    this.pressX = e.clientX;
+    this.pressY = e.clientY;
     this.fingerField = this.view.toField(e.clientX, e.clientY);
     this.drag = null;
   }
 
   private onPointerMove(e: PointerEvent): void {
     if (e.pointerId !== this.dragId) return;
+    if (!this.gestured && isDrag(this.pressX, this.pressY, e.clientX, e.clientY)) this.gestured = true;
     this.fingerField = this.view.toField(e.clientX, e.clientY);
+  }
+
+  /** Attend un nouveau premier geste (la main fantôme vient d'apparaître). */
+  armGesture(): void {
+    this.gestured = false;
+  }
+
+  /** Le joueur a-t-il bougé depuis armGesture ? Appelé seulement tant que la main fantôme attend. */
+  pollGesture(): boolean {
+    if (this.gestured) return true;
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+    if (!pads) return false;
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (!pad) continue;
+      if (deadzone(pad.axes[0] ?? 0) || deadzone(pad.axes[1] ?? 0) || pressed(pad, 12) || pressed(pad, 13) || pressed(pad, 14) || pressed(pad, 15)) this.gestured = true;
+    }
+    return this.gestured;
   }
 
   private onPointerUp(e: PointerEvent): void {

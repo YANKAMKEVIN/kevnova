@@ -14,8 +14,12 @@ import type { WorldOptions } from '../sim/world';
 import { playDialogue } from '../ui/dialogue';
 import { MenuNav } from '../ui/dom';
 import { hangarScreen } from '../ui/hangar';
-import { endingScreen, pauseScreen, resultsScreen, settingsScreen } from '../ui/panels';
+import { endingScreen, pauseScreen, settingsScreen } from '../ui/panels';
+import { resultsScreen } from '../ui/results';
 import { loadingScreen, stagesScreen, titleScreen } from '../ui/screens';
+import { guideHint, guideStep } from '../meta/guide';
+import { Coach } from '../ui/coach';
+import { bindTouchButtons } from './touchButtons';
 import { parseParams, type GameParams } from './params';
 import { PerfGovernor } from './perf';
 import { Session } from './session';
@@ -36,6 +40,8 @@ export class Game {
   readonly input: Input;
   readonly perf = new PerfGovernor();
   readonly nav: MenuNav;
+  /** Main fantôme du premier geste : tant qu'elle attend, le secteur ne commence pas. */
+  readonly coach: Coach;
   private readonly g: CanvasRenderingContext2D;
   /** Téléphone tenu à l'horizontale : la consigne « Tourne ton téléphone » (styles.css) cache le terrain. */
   private readonly sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
@@ -54,6 +60,7 @@ export class Game {
     private readonly ui: HTMLElement,
     private readonly touch: HTMLElement,
     private readonly pauseBtn: HTMLElement,
+    coach: HTMLElement,
   ) {
     this.params = parseParams(location.search);
     this.store = new SaveStore(storage());
@@ -63,7 +70,8 @@ export class Game {
     this.input = new Input(canvas, this.view);
     this.nav = new MenuNav(ui);
     this.applySettings();
-    this.bindTouch();
+    bindTouchButtons(touch, pauseBtn, this.input, () => this.pause());
+    this.coach = new Coach(coach);
     window.addEventListener('resize', () => this.resize());
     // Onglet caché : partie en pause et son coupé (la musique des menus ne joue pas en arrière-plan).
     document.addEventListener('visibilitychange', () => this.sleep(document.hidden));
@@ -96,7 +104,8 @@ export class Game {
       // Terrain caché par la consigne de rotation : la partie ne continue pas sans que le joueur la voie.
       if (this.state === 'playing' && (this.sideways.matches || this.input.consumePause())) this.pause();
       else if (this.state === 'paused' && this.input.consumePause()) this.resume();
-      this.session.paused = this.state !== 'playing';
+      if (this.coach.active && this.state === 'playing' && this.input.pollGesture()) this.guided();
+      this.session.paused = this.state !== 'playing' || this.coach.active;
       this.session.frame(dt);
       if (this.state === 'playing' && this.perf.sample(dt)) {
         this.view.quality = this.perf.quality;
@@ -114,6 +123,7 @@ export class Game {
   private resize(): void {
     this.view.layout(this.canvas, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
     this.session?.prepare();
+    this.coach.place(this.view);
   }
 
   private persist(): void {
@@ -126,13 +136,17 @@ export class Game {
     this.input.sensitivity = s.touchSensitivity;
   }
 
+  /** Écran tactile ? Appli native (classe « natif ») comprise, même si la WebView annonce un pointeur fin. */
+  private coarse(): boolean {
+    return matchMedia('(pointer: coarse)').matches || this.input.usedTouch || document.documentElement.classList.contains('natif');
+  }
+
   private setState(s: GameState): void {
     this.state = s;
     const playing = s === 'playing';
-    // Appli Android (classe « natif ») : écran tactile, même si la WebView annonce un pointeur fin.
-    const coarse = matchMedia('(pointer: coarse)').matches || this.input.usedTouch || document.documentElement.classList.contains('natif');
-    this.touch.classList.toggle('hidden', !(playing && coarse && !this.session?.replaying));
+    this.touch.classList.toggle('hidden', !(playing && this.coarse() && !this.session?.replaying));
     this.pauseBtn.classList.toggle('hidden', !playing);
+    this.coach.show(playing);
     this.input.enabled = playing;
     if (!playing) this.input.touchFocus = false;
     this.nav.start = null;
@@ -149,7 +163,8 @@ export class Game {
         this.audio.ui('ok');
         if (this.save.progress.cleared.length === 0 && this.save.progress.plays === 0) {
           this.setState('dialogue');
-          playDialogue(this.ui, INTRO, () => this.launch('corail'));
+          // Un seul dialogue (intro puis briefing) : « Passer » mène droit au premier geste.
+          playDialogue(this.ui, [...INTRO, ...BEFORE.corail], () => this.launch('corail', false));
         } else this.hangar(nextStageToPlay(this.save));
       },
       stages: () => this.stages(),
@@ -259,8 +274,23 @@ export class Game {
     this.session.fx.calmFlashes = this.save.settings.calmFlashes;
     this.session.fx.setQuality(this.perf.level > 0);
     this.input.reset();
+    const ctx = { guided: this.save.progress.guided, bot: this.params.bot, direct: !!this.params.stage, replaying: !!source, stage: opts.stage };
+    const step = guideStep(ctx, this.session.world.player);
+    if (step) {
+      this.input.armGesture();
+      this.coach.start(step, guideHint(this.coarse()), this.view);
+    } else this.coach.done();
     this.music.play(`s${st.music}`);
     this.setState('playing');
+  }
+
+  /** Premier geste fait : la main s'efface, le secteur démarre, et elle ne reviendra plus. */
+  private guided(): void {
+    this.coach.done();
+    // Une touche de Nova ou de pause frappée pendant l'attente ne part pas au démarrage.
+    this.input.clearQueued();
+    this.save.progress.guided = true;
+    this.persist();
   }
 
   pause(): void {
@@ -318,7 +348,7 @@ export class Game {
   private showResults(r: StageResult, out: ApplyOutcome): void {
     this.setState('results');
     this.nav.back = null;
-    resultsScreen(this.ui, r, out, {
+    resultsScreen(this.ui, r, out, this.save, this.coarse(), {
       next: () => {
         const nx = nextStage(r.stage);
         if (r.cleared && !nx) this.ending();
@@ -337,29 +367,6 @@ export class Game {
     this.persist();
     this.music.play('fin');
     endingScreen(this.ui, this.campaignScore, () => this.title());
-  }
-
-  private bindTouch(): void {
-    const nova = this.touch.querySelector<HTMLElement>('#btn-nova')!;
-    const focus = this.touch.querySelector<HTMLElement>('#btn-focus')!;
-    const stop = (e: Event): void => e.stopPropagation();
-    nova.addEventListener('pointerdown', (e) => {
-      stop(e);
-      this.input.queueBomb();
-    });
-    focus.addEventListener('pointerdown', (e) => {
-      stop(e);
-      this.input.touchFocus = !this.input.touchFocus;
-      focus.classList.toggle('active', this.input.touchFocus);
-    });
-    this.pauseBtn.addEventListener('pointerdown', (e) => {
-      stop(e);
-      this.pause();
-    });
-    // Au clavier (Tab puis Entrée/Espace), seul « click » arrive (detail 0) : la pause doit marcher aussi.
-    this.pauseBtn.addEventListener('click', (e) => {
-      if (e.detail === 0) this.pause();
-    });
   }
 
   /** Onglet caché ou appli Android passée derrière (partie en pause, son coupé), ou retour au premier plan. */
