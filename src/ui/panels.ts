@@ -1,45 +1,5 @@
-import { SHIPS } from '../data/ships';
-import { stageById } from '../data/stages';
-import type { ApplyOutcome } from '../meta/progress';
 import type { SaveData, Settings } from '../save/schema';
-import type { StageResult } from '../sim/types';
-import { esc, img, mount, on } from './dom';
-
-export function resultsScreen(
-  root: HTMLElement,
-  r: StageResult,
-  out: ApplyOutcome,
-  a: { next: () => void; retry: () => void; menu: () => void; watch?: () => void },
-): void {
-  const st = stageById(r.stage);
-  const badges = [
-    out.newBest ? '<span class="badge">Nouveau record</span>' : '',
-    ...out.unlockedShips.map((id) => `<span class="badge">Vaisseau débloqué : ${esc(SHIPS.find((s) => s.id === id)!.name)}</span>`),
-  ].join('');
-  const el = mount(
-    root,
-    `<h2>${r.cleared ? 'Secteur libéré' : 'Étincelle abattue'}</h2><p class="sub">${esc(st.subtitle)} · ${esc(st.name)}</p>
-     <div class="panel" style="text-align:center">
-       ${r.cleared ? `<div class="rank-big ${r.rank}">${r.rank}</div>` : ''}
-       <div>${badges}</div>
-       <div class="stats">
-         <span>Score</span><b data-score>${r.score.toLocaleString('fr-FR')}</b>
-         <span>Éclats récupérés</span><b>◆ ${r.shards}</b>
-         <span>Ennemis détruits</span><b>${r.kills}</b>
-         <span>Frôlements</span><b>${r.grazes}</b>
-         <span>Coups reçus</span><b>${r.hits}</b>
-         <span>Novas utilisées</span><b>${r.bombsUsed}</b>
-       </div>
-       <div class="menu">
-         ${r.cleared ? '<button class="btn primary" data-act="next" data-autofocus>Continuer</button>' : '<button class="btn primary" data-act="retry" data-autofocus>Réessayer</button>'}
-         ${r.cleared ? '<button class="btn" data-act="retry">Rejouer le secteur</button>' : '<button class="btn" data-act="next">Hangar</button>'}
-         ${a.watch ? '<button class="btn" data-act="watch" aria-label="Revoir la partie depuis le début">Revoir la partie</button>' : ''}
-         <button class="btn small" data-act="menu">Menu principal</button>
-       </div>
-     </div>`,
-  );
-  on(el, '[data-act]', (b) => a[b.dataset.act as 'next' | 'retry' | 'menu' | 'watch']?.());
-}
+import { img, mount, on } from './dom';
 
 export function pauseScreen(
   root: HTMLElement,
