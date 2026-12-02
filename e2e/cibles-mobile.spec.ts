@@ -34,6 +34,15 @@ test('mobile : les petits boutons ont une zone de toucher d’au moins 44 px', a
     expect(r.w, sel).toBeGreaterThanOrEqual(44);
   }
   await page.getByRole('button', { name: 'Retour' }).tap();
+  await page.getByRole('button', { name: 'Secteurs' }).tap();
+  await waitState(page, ['stages']);
+  for (const sel of ['[data-back]', '[data-prologue]']) {
+    await page.locator(sel).scrollIntoViewIfNeeded();
+    const r = await reach(page, sel);
+    expect(r.h, sel).toBeGreaterThanOrEqual(44);
+    expect(r.w, sel).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole('button', { name: 'Retour' }).tap();
   await page.getByRole('button', { name: 'Hangar' }).tap();
   await waitState(page, ['hangar']);
   for (const sel of ['[data-back]', '[data-diff="doux"]', '[data-diff="infernal"]']) {

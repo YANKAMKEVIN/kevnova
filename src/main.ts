@@ -14,7 +14,7 @@ const $ = (id: string): HTMLElement => {
   return el;
 };
 
-const game = new Game($('game') as HTMLCanvasElement, $('ui'), $('touch'), $('btn-pause'), $('coach'));
+const game = new Game($('game') as HTMLCanvasElement, $('ui'), $('touch'), $('btn-pause'), $('coach'), $('radio'));
 (window as unknown as { __kevnova: Game }).__kevnova = game;
 void game.start();
 

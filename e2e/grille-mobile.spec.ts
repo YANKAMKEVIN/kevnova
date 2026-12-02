@@ -62,7 +62,7 @@ async function settled(page: Page, selector: string): Promise<{ x: number; y: nu
   return JSON.parse(last) as { x: number; y: number; width: number; height: number };
 }
 
-test('grille : un gros bouton sous le pouce, deux touchers avant de jouer, premier glisser guidé en moins de 10 s', async ({ page }) => {
+test('grille : un gros bouton sous le pouce, un seul toucher avant de jouer, premier glisser guidé en moins de 10 s', async ({ page }) => {
   const errors = watchErrors(page);
   const t0 = Date.now();
   await page.goto('/?fresh=1');
@@ -87,16 +87,10 @@ test('grille : un gros bouton sous le pouce, deux touchers avant de jouer, premi
     expect(Math.min(r.w, r.h), `cible ${sel}`).toBeGreaterThanOrEqual(44);
   }
 
-  // Deux touchers avant de jouer : « Jouer », puis « Passer » (introduction et briefing d'un coup).
-  let taps = 0;
+  // Un seul toucher avant de jouer : « Jouer ». Le récit passe à la radio de bord, en bandeau.
   await hero.tap();
-  taps++;
-  await waitState(page, ['dialogue']);
-  await settled(page, '[data-skip]');
-  await page.locator('[data-skip]').tap();
-  taps++;
   await waitState(page, ['playing']);
-  expect(taps).toBeLessThanOrEqual(2);
+  await expect(page.locator('#radio')).toBeHidden();
 
   // La main fantôme montre le glisser ; le secteur attend le premier geste.
   const hand = page.getByTestId('main-guide');
@@ -128,6 +122,10 @@ test('grille : un gros bouton sous le pouce, deux touchers avant de jouer, premi
   await expect.poll(async () => (await debug(page)).world!.frame).toBeGreaterThan(frame0);
   expect((await debug(page)).world!.x).toBeLessThan(before.x - 10);
   expect((await debug(page)).save.progress).toMatchObject({ guided: true });
+  const radio = page.locator('#radio');
+  await expect(radio).toBeVisible();
+  expect(await radio.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+  await readable(page, ['.radio-txt'], PANEL);
   for (const sel of ['#btn-pause', '#btn-nova', '#btn-focus']) {
     const r = await reach(page, sel);
     expect(Math.min(r.w, r.h), `cible ${sel}`).toBeGreaterThanOrEqual(44);
@@ -138,9 +136,6 @@ test('grille : un gros bouton sous le pouce, deux touchers avant de jouer, premi
   await waitState(page, ['title']);
   await settled(page, '[data-testid="principal"]');
   await hero.tap();
-  await waitState(page, ['dialogue']);
-  await settled(page, '[data-skip]');
-  await page.locator('[data-skip]').tap();
   await waitState(page, ['playing']);
   await page.waitForTimeout(300);
   await expect(hand).toBeHidden();

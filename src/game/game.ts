@@ -19,6 +19,7 @@ import { resultsScreen } from '../ui/results';
 import { loadingScreen, stagesScreen, titleScreen } from '../ui/screens';
 import { guideHint, guideStep } from '../meta/guide';
 import { Coach } from '../ui/coach';
+import { RadioBanner } from '../ui/radio';
 import { bindTouchButtons } from './touchButtons';
 import { parseParams, type GameParams } from './params';
 import { PerfGovernor } from './perf';
@@ -42,6 +43,7 @@ export class Game {
   readonly nav: MenuNav;
   /** Main fantôme du premier geste : tant qu'elle attend, le secteur ne commence pas. */
   readonly coach: Coach;
+  readonly radio: RadioBanner;
   private readonly g: CanvasRenderingContext2D;
   /** Téléphone tenu à l'horizontale : la consigne « Tourne ton téléphone » (styles.css) cache le terrain. */
   private readonly sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
@@ -61,6 +63,7 @@ export class Game {
     private readonly touch: HTMLElement,
     private readonly pauseBtn: HTMLElement,
     coach: HTMLElement,
+    radio: HTMLElement,
   ) {
     this.params = parseParams(location.search);
     this.store = new SaveStore(storage());
@@ -72,6 +75,7 @@ export class Game {
     this.applySettings();
     bindTouchButtons(touch, pauseBtn, this.input, () => this.pause());
     this.coach = new Coach(coach);
+    this.radio = new RadioBanner(radio);
     window.addEventListener('resize', () => this.resize());
     // Onglet caché : partie en pause et son coupé (la musique des menus ne joue pas en arrière-plan).
     document.addEventListener('visibilitychange', () => this.sleep(document.hidden));
@@ -107,6 +111,7 @@ export class Game {
       if (this.coach.active && this.state === 'playing' && this.input.pollGesture()) this.guided();
       this.session.paused = this.state !== 'playing' || this.coach.active;
       this.session.frame(dt);
+      this.radio.tick(dt, this.state === 'playing' && !this.coach.active);
       if (this.state === 'playing' && this.perf.sample(dt)) {
         this.view.quality = this.perf.quality;
         this.session.fx.setQuality(this.perf.level > 0);
@@ -155,6 +160,7 @@ export class Game {
   // ---------- Écrans ----------
   title(): void {
     this.session = null;
+    this.radio.stop();
     this.setState('title');
     this.nav.back = null;
     if (this.audio.ctx) this.music.play('titre');
@@ -162,9 +168,9 @@ export class Game {
       play: () => {
         this.audio.ui('ok');
         if (this.save.progress.cleared.length === 0 && this.save.progress.plays === 0) {
-          this.setState('dialogue');
-          // Un seul dialogue (intro puis briefing) : « Passer » mène droit au premier geste.
-          playDialogue(this.ui, [...INTRO, ...BEFORE.corail], () => this.launch('corail', false));
+          // Jeu direct : l'intro et le briefing passent à la radio de bord, en bandeau, sans rien bloquer.
+          this.launch('corail', false);
+          this.radio.start([...INTRO, ...BEFORE.corail]);
         } else this.hangar(nextStageToPlay(this.save));
       },
       stages: () => this.stages(),
@@ -178,7 +184,11 @@ export class Game {
     this.audio.ui('ok');
     this.music.play('hangar');
     this.nav.back = () => this.title();
-    stagesScreen(this.ui, this.save, (id) => this.hangar(id), () => this.title());
+    stagesScreen(this.ui, this.save, (id) => this.hangar(id), () => this.title(), () => {
+      this.audio.ui('ok');
+      this.setState('dialogue');
+      playDialogue(this.ui, INTRO, () => this.stages());
+    });
   }
 
   hangar(stage: StageId): void {
@@ -270,6 +280,7 @@ export class Game {
       this.params.bot && !source, this.params.speed, this.save.progress.bestScore[opts.stage] ?? 0, this.save.settings.alwaysShowHitbox,
       source,
     );
+    this.radio.stop();
     this.session.fx.shakeEnabled = this.save.settings.shake;
     this.session.fx.calmFlashes = this.save.settings.calmFlashes;
     this.session.fx.setQuality(this.perf.level > 0);
@@ -323,6 +334,7 @@ export class Game {
   }
 
   private finish(r: StageResult): void {
+    this.radio.stop();
     if (this.session?.replaying) {
       this.showWatched();
       return;

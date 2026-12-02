@@ -60,17 +60,24 @@ try {
     await retourVers(page, `retour sur « ${nom} » : on revient au titre`, etat, 'title');
   }
 
-  // Première partie : dialogue d'ouverture (le retour ne le saute pas), passé au doigt.
-  await tapOn(page, '[data-act=play]');
-  await until(page, "dialogue d'ouverture", () => !!document.querySelector('.dialogue [data-skip]'), 10000);
+  // Récit d'ouverture relu depuis l'accueil (le retour ne le saute pas), passé au doigt.
+  await tapOn(page, '[data-act=stages]');
+  await until(page, 'carte des secteurs', etat, 8000, 'stages');
+  await tapOn(page, '[data-prologue]');
+  await until(page, "récit d'ouverture", () => !!document.querySelector('.dialogue [data-skip]'), 10000);
   await shot('3-dialogue');
   await back();
   await sleep(1200);
   check(await page.evaluate(() => !!document.querySelector('.dialogue [data-skip]')), 'retour sur un dialogue : il reste ouvert');
-  for (let i = 0; i < 4 && !(await page.evaluate(() => window.__kevnova.state === 'playing')); i++) {
+  for (let i = 0; i < 4 && !(await page.evaluate(() => window.__kevnova.state === 'stages')); i++) {
     if (await page.evaluate(() => !!document.querySelector('.dialogue [data-skip]'))) await tapOn(page, '.dialogue [data-skip]');
     await sleep(800);
   }
+  if (!(await until(page, 'récit passé : retour à la carte', etat, 15000, 'stages'))) throw new Error("le récit ne s'est pas refermé");
+  await retourVers(page, 'retour depuis la carte : on revient au titre', etat, 'title');
+
+  // Première partie : « Jouer » lance le secteur d'un seul toucher (le récit passe en bandeau).
+  await tapOn(page, '[data-act=play]');
   if (!(await until(page, 'secteur lancé', etat, 15000, 'playing'))) throw new Error("le secteur n'a pas commencé");
   check(await page.evaluate(() => !document.getElementById('touch').classList.contains('hidden') && !document.getElementById('btn-pause').classList.contains('hidden')), 'commandes tactiles affichées (Nova, Précis, pause)');
   await sleep(1500);
