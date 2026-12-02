@@ -68,15 +68,18 @@ test('manette : A fait avancer les dialogues et Start les passe (avant : bloqué
   await fakeGamepad(page);
   await page.goto('/?fresh=1');
   await waitState(page, ['title']);
-  await tapPad(page, PAD.A); // « Jouer » a le focus
+  await page.getByRole('button', { name: 'Secteurs' }).click();
+  await waitState(page, ['stages']);
+  await page.getByRole('button', { name: 'Prologue' }).focus();
+  await tapPad(page, PAD.A); // le récit d'ouverture, relu depuis la carte des secteurs
   await waitState(page, ['dialogue']);
   const txt = page.locator('.dlg .txt');
   await tapPad(page, PAD.A); // termine la ligne en cours
   const first = await txt.textContent();
   await tapPad(page, PAD.A); // ligne suivante
   await expect.poll(() => txt.textContent()).not.toBe(first);
-  await tapPad(page, PAD.START); // passe l'introduction et le briefing du secteur, d'un coup
-  await waitState(page, ['playing']);
+  await tapPad(page, PAD.START); // passe tout le récit d'un coup
+  await waitState(page, ['stages']);
   expect(errors).toEqual([]);
 });
 
@@ -149,8 +152,7 @@ test('lecteurs d’écran : écrans et répliques annoncés, interrupteurs à jo
   await page.getByRole('button', { name: 'Retour' }).click();
   await page.getByRole('button', { name: 'Secteurs' }).click();
   await expect(live).toHaveText(/Carte des secteurs/);
-  await page.getByRole('button', { name: 'Retour' }).click();
-  await page.getByRole('button', { name: 'Jouer' }).click();
+  await page.getByRole('button', { name: 'Prologue' }).click();
   await waitState(page, ['dialogue']);
   // La réplique entière est annoncée d'un coup, avec le nom de qui parle.
   await expect(live).toHaveText(/^[^:]+ : .{10,}/);

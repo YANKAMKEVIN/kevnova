@@ -62,13 +62,16 @@ export function captureScreens(): void {
 
   test('captures : dialogue, pause, fin', async ({ page }) => {
     await title(page);
-    await page.getByRole('button', { name: 'Jouer' }).click();
+    await page.getByRole('button', { name: 'Secteurs' }).click();
+    await page.getByRole('button', { name: 'Prologue' }).click();
     await waitState(page, ['dialogue']);
     await page.keyboard.press('Enter'); // affiche la réplique entière
     await page.waitForTimeout(300);
     await shot(page, 'dialogue');
-    // Un seul Échap passe l'introduction et le briefing (un deuxième mettrait déjà la partie en pause).
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); // passe le récit : retour à la carte
+    await waitState(page, ['stages']);
+    await page.getByRole('button', { name: 'Retour' }).click();
+    await page.getByRole('button', { name: 'Jouer' }).click(); // jeu direct
     await waitState(page, ['playing']);
     await page.locator('#btn-pause').dispatchEvent('pointerdown');
     await waitState(page, ['paused']);

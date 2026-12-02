@@ -44,7 +44,8 @@ export function loadingScreen(root: HTMLElement): (k: number) => void {
   };
 }
 
-export function stagesScreen(root: HTMLElement, save: SaveData, pick: (id: StageId) => void, back: () => void): void {
+/** Carte des secteurs ; « Prologue » y relit le récit d'ouverture (il passe en bandeau pendant la première partie). */
+export function stagesScreen(root: HTMLElement, save: SaveData, pick: (id: StageId) => void, back: () => void, prologue: () => void): void {
   const cards = STAGES.map((s) => {
     const open = isStageUnlocked(save, s.id);
     const rank = save.progress.bestRank[s.id];
@@ -55,7 +56,8 @@ export function stagesScreen(root: HTMLElement, save: SaveData, pick: (id: Stage
       <span class="rank">${rank ?? ''}</span></button>`;
   }).join('');
   const el = mount(root, `<h2>Carte des secteurs</h2><p class="sub">Choisis ta destination</p><div class="sectors">${cards}</div>
-    <div class="row" style="margin-top:14px"><button class="btn small" data-back>Retour</button></div>`);
+    <div class="row" style="margin-top:14px"><button class="btn small" data-back>Retour</button><button class="btn small" data-prologue>Prologue</button></div>`);
   on(el, '.sector', (b) => pick(b.dataset.id as StageId));
   on(el, '[data-back]', back);
+  on(el, '[data-prologue]', prologue);
 }

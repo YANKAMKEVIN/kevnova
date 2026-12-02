@@ -59,6 +59,8 @@ describe('aucune allocation dans la boucle chaude', () => {
     ['input/input.ts', /\n {2}read\(ship: \{ x: number; y: number \}\): InputFrame/],
     ['input/input.ts', /\n {2}private any\(list: string\[\]\): boolean/],
     ['ui/dom.ts', /\n {2}pollGamepad\(\): void/],
+    ['ui/radio.ts', /\n {2}tick\(dtMs: number, running: boolean\): void/],
+    ['ui/radio.ts', /\n {2}private visible\(on: boolean\): void/],
   ];
   it.each(HOT)('%s %s : ni new, ni closure, ni tableau temporaire', (file, sig) => {
     const raw = body(file, sig);
